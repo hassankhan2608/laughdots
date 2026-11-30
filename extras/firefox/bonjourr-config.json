@@ -1,0 +1,270 @@
+{
+  "about": {
+    "browser": "firefox",
+    "version": "22.3.0"
+  },
+  "advanced": {
+    "altMode": true,
+    "escKey": true
+  },
+  "showall": false,
+  "lang": "en",
+  "dark": "system",
+  "favicon": "",
+  "tabtitle": "",
+  "greeting": "",
+  "greetingsize": "3",
+  "greetingsmode": "auto",
+  "pagegap": 1,
+  "pagewidth": 1600,
+  "time": true,
+  "main": true,
+  "dateformat": "auto",
+  "quicklinks": true,
+  "textShadow": 0.2,
+  "announcements": "major",
+  "review": 0,
+  "css": "/* Round Safari-style search bar with Google logo */\n#sb_container,\n#searchbar-wrapper {\n  border-radius: 999px !important;\n}\n#searchbar-wrapper::before {\n  content: \"\";\n  flex: 0 0 auto;\n  width: 1.35em;\n  height: 1.35em;\n  margin-inline-start: 1.15em;\n  margin-inline-end: 0.05em;\n  background: url(\"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0VBNDMzNSIgZD0iTTI0IDkuNWMzLjU0IDAgNi43MSAxLjIyIDkuMjEgMy42bDYuODUtNi44NUMzNS45IDIuMzggMzAuNDcgMCAyNCAwIDE0LjYyIDAgNi41MSA1LjM4IDIuNTYgMTMuMjJsNy45OCA2LjE5QzEyLjQzIDEzLjcyIDE3Ljc0IDkuNSAyNCA5LjV6Ii8+PHBhdGggZmlsbD0iIzQyODVGNCIgZD0iTTQ2Ljk4IDI0LjU1YzAtMS41Ny0uMTUtMy4wOS0uMzgtNC41NUgyNHY5LjAyaDEyLjk0Yy0uNTggMi45Ni0yLjI2IDUuNDgtNC43OCA3LjE4bDcuNzMgNmM0LjUxLTQuMTggNy4wOS0xMC4zNiA3LjA5LTE3LjY1eiIvPjxwYXRoIGZpbGw9IiNGQkJDMDUiIGQ9Ik0xMC41MyAyOC41OWMtLjQ4LTEuNDUtLjc2LTIuOTktLjc2LTQuNTlzLjI3LTMuMTQuNzYtNC41OWwtNy45OC02LjE5Qy45MiAxNi40NiAwIDIwLjEyIDAgMjRjMCAzLjg4LjkyIDcuNTQgMi41NiAxMC43OGw3Ljk3LTYuMTl6Ii8+PHBhdGggZmlsbD0iIzM0QTg1MyIgZD0iTTI0IDQ4YzYuNDggMCAxMS45My0yLjEzIDE1Ljg5LTUuODFsLTcuNzMtNmMtMi4xNSAxLjQ1LTQuOTIgMi4zLTguMTYgMi4zLTYuMjYgMC0xMS41Ny00LjIyLTEzLjQ3LTkuOTFsLTcuOTggNi4xOUM2LjUxIDQyLjYyIDE0LjYyIDQ4IDI0IDQ4eiIvPjwvc3ZnPg==\") center / contain no-repeat;\n}\n#searchbar {\n  padding-inline-start: 0.45em;\n}\n#sb-suggestions {\n  border-radius: 1.2em !important;\n}\n",
+  "hide": {
+    "greetings": true
+  },
+  "linkstyle": "large",
+  "linktitles": true,
+  "linkbackgrounds": true,
+  "linknewtab": false,
+  "linksrow": 5,
+  "linkiconradius": 1.1,
+  "linkgroups": {
+    "on": false,
+    "selected": "default",
+    "groups": [],
+    "pinned": [],
+    "synced": []
+  },
+  "backgrounds": {
+    "type": "images",
+    "fadein": 600,
+    "blur": 15,
+    "bright": 0.8,
+    "frequency": "hour",
+    "color": "#185A63",
+    "urls": "",
+    "images": "bonjourr-images-daylight",
+    "videos": "bonjourr-videos-daylight",
+    "mute": true,
+    "queries": {},
+    "texture": {
+      "type": "none"
+    }
+  },
+  "clock": {
+    "size": 1,
+    "ampm": false,
+    "analog": false,
+    "seconds": false,
+    "ampmlabel": false,
+    "ampmposition": "top-left",
+    "worldclocks": false,
+    "timezone": "auto"
+  },
+  "worldclocks": [],
+  "analogstyle": {
+    "face": "none",
+    "hands": "modern",
+    "shape": "round",
+    "border": "#ffff",
+    "background": "#fff2"
+  },
+  "weather": {
+    "city": "Mumbai",
+    "unit": "metric",
+    "show_unit": false,
+    "provider": "",
+    "moreinfo": "none",
+    "forecast": "auto",
+    "temperature": "actual",
+    "geolocation": "approximate"
+  },
+  "greetingscustom": {
+    "morning": "",
+    "afternoon": "",
+    "evening": "",
+    "night": ""
+  },
+  "notes": {
+    "on": false,
+    "width": 40,
+    "opacity": 0.1,
+    "align": "left",
+    "text": "## Edit this note!\n\n[ ] With markdown titles, lists, and checkboxes\n\n[ ] Learn more on https://bonjourr.fr/docs/overview#notes"
+  },
+  "searchbar": {
+    "on": true,
+    "newtab": true,
+    "suggestions": true,
+    "engine": "google",
+    "request": "",
+    "placeholder": "Search with Google",
+    "width": 42,
+    "background": "#0006"
+  },
+  "quotes": {
+    "on": true,
+    "type": "classic",
+    "frequency": "day",
+    "author": false,
+    "last": 1795763484115
+  },
+  "pomodoro": {
+    "on": false,
+    "mode": "pomodoro",
+    "pause": 0,
+    "end": 0,
+    "timeFor": {
+      "pomodoro": 1500,
+      "break": 300,
+      "longbreak": 1200
+    },
+    "focus": false,
+    "sound": true,
+    "volume": 0.7,
+    "alarm": "marimba",
+    "history": []
+  },
+  "font": {
+    "color": "#ffffff",
+    "size": "14",
+    "family": "",
+    "system": true,
+    "weightlist": [],
+    "weight": "300"
+  },
+  "supporters": {
+    "enabled": true
+  },
+  "move": {
+    "selection": "single",
+    "layouts": {
+      "single": {
+        "items": {},
+        "grid": [
+          [
+            "time"
+          ],
+          [
+            "main"
+          ],
+          [
+            "searchbar"
+          ],
+          [
+            "quicklinks"
+          ],
+          [
+            "quotes"
+          ]
+        ]
+      }
+    }
+  },
+  "linksaababc": {
+    "_id": "linksaababc",
+    "parent": "default",
+    "order": 0,
+    "title": "GitHub",
+    "url": "https://github.com",
+    "icon": {
+      "type": "auto"
+    }
+  },
+  "linksaababd": {
+    "_id": "linksaababd",
+    "parent": "default",
+    "order": 1,
+    "title": "Reddit",
+    "url": "https://www.reddit.com",
+    "icon": {
+      "type": "auto"
+    }
+  },
+  "linksaababe": {
+    "_id": "linksaababe",
+    "parent": "default",
+    "order": 2,
+    "title": "WhatsApp",
+    "url": "https://web.whatsapp.com",
+    "icon": {
+      "type": "auto"
+    }
+  },
+  "linksaababf": {
+    "_id": "linksaababf",
+    "parent": "default",
+    "order": 3,
+    "title": "Discord",
+    "url": "https://discord.com/app",
+    "icon": {
+      "type": "auto"
+    }
+  },
+  "linksaababg": {
+    "_id": "linksaababg",
+    "parent": "default",
+    "order": 4,
+    "title": "Telegram",
+    "url": "https://web.telegram.org",
+    "icon": {
+      "type": "auto"
+    }
+  },
+  "linksaababh": {
+    "_id": "linksaababh",
+    "parent": "default",
+    "order": 5,
+    "title": "Gmail",
+    "url": "https://mail.google.com",
+    "icon": {
+      "type": "auto"
+    }
+  },
+  "linksaababi": {
+    "_id": "linksaababi",
+    "parent": "default",
+    "order": 6,
+    "title": "Drive",
+    "url": "https://drive.google.com",
+    "icon": {
+      "type": "auto"
+    }
+  },
+  "linksaababj": {
+    "_id": "linksaababj",
+    "parent": "default",
+    "order": 7,
+    "title": "Gemini",
+    "url": "https://gemini.google.com",
+    "icon": {
+      "type": "auto"
+    }
+  },
+  "linksaababk": {
+    "_id": "linksaababk",
+    "parent": "default",
+    "order": 8,
+    "title": "ChatGPT",
+    "url": "https://chatgpt.com",
+    "icon": {
+      "type": "auto"
+    }
+  },
+  "linksaababl": {
+    "_id": "linksaababl",
+    "parent": "default",
+    "order": 9,
+    "title": "Claude",
+    "url": "https://claude.ai",
+    "icon": {
+      "type": "auto"
+    }
+  }
+}
