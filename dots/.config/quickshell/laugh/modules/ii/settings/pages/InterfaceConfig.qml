@@ -390,6 +390,15 @@ ContentPage {
                             onCheckedChanged: { Config.options.sidebar.tailnet.enable = checked }
                         }
                     }
+                    // Its own row: four toggles side by side would squeeze the
+                    // labels. The panel this controls only shows once
+                    // ~/.oci/config has an API key; the toggle is always here.
+                    ConfigSwitch {
+                        buttonIcon: "cloud"
+                        text: Translation.tr("Oracle Cloud VPS")
+                        checked: Config.options.sidebar.ociVps.enable
+                        onCheckedChanged: { Config.options.sidebar.ociVps.enable = checked }
+                    }
                 }
             }
         }

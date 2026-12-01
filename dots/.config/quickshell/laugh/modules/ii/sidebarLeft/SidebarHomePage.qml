@@ -52,6 +52,10 @@ Item {
             return Translation.tr("No matches");
         case "anime":
             return Translation.tr("Browse images");
+        case "vps":
+            return OciVps.available
+                ? Translation.tr("%1 of %2 running").arg(OciVps.runningCount).arg(OciVps.instanceCount)
+                : Translation.tr("Unavailable");
         default:
             return "";
         }
