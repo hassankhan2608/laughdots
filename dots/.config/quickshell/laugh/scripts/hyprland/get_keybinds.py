@@ -51,6 +51,21 @@ def parse_key_string(key_str: str):
             key = p
     return mods, key
 
+def parse_comment_spec(spec: str):
+    """Split the hint inside a --#/# placeholder into (mods, key).
+
+    Accepts both the real bind syntax ("SUPER+ALT, Hash") and the prose form
+    the arrows/numbers use ("SUPER + ←/↑/→/↓")."""
+    spec = spec.strip().rstrip(',').strip()
+    if ',' in spec:
+        mod_part, key_part = spec.split(',', 1)
+        return [p.strip() for p in mod_part.split('+') if p.strip()], key_part.strip()
+    parts = [p.strip() for p in spec.split('+') if p.strip()]
+    if not parts:
+        return [], ""
+    return parts[:-1], parts[-1]
+
+
 def autogenerate_comment(dispatcher: str, params: str = "") -> str:
     d = dispatcher.lower()
     if "exec_cmd" in d or "exec" in d:
@@ -155,14 +170,22 @@ def get_binds_recursive(current_content: Section, scope: int) -> Section:
                 if kb:
                     current_content["keybinds"].append(kb)
             elif comment_part:
-                # It's a descriptive placeholder like "bind = SUPER + ←/→ -- Focus in direction"
-                # Extract key hint from before " -- "
-                key_hint = rest.split(" -- ")[0].strip()
-                # Build a synthetic KeyBinding for display
-                kb = KeyBinding([], key_hint, "comment", "", comment_part)
-                current_content["keybinds"].append(kb)
-            reading_line += 1
-            continue
+                # A placeholder standing in for a whole family of binds
+                # ("bind = SUPER + ←/↑/→/↓,, -- Focus in direction"). Split the
+                # modifier list from the key so the sheet draws keycaps
+                # instead of one long string.
+                hint = rest.split(" -- ")[0].strip()
+                match = re.match(r'(?:bind|binde)\s*=\s*(.+?)\s*,?\s*$', hint)
+                if match:
+                    mods, key = parse_comment_spec(match.group(1))
+                    if key:
+                        current_content["keybinds"].append(
+                            KeyBinding(mods, key, "comment", "", comment_part))
+                else:
+                    current_content["keybinds"].append(
+                        KeyBinding([], hint, "comment", "", comment_part))
+                reading_line += 1
+                continue
 
         # ── Normal hl.bind(...) ───────────────────────────────────────
         if re.match(r'\s*hl\.bind\s*\(', line):

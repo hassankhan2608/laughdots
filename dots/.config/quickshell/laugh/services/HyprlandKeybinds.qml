@@ -26,6 +26,33 @@ Singleton {
         ]
     })
 
+    // The keybind sheet wants one list; the tree only exists because the
+    // parser emits section headings.
+    readonly property var flatKeybinds: {
+        const flatten = node => {
+            let binds = [...(node.keybinds ?? [])]
+            for (const child of (node.children ?? []))
+                binds = binds.concat(flatten(child))
+            return binds
+        }
+        return flatten(root.keybinds)
+    }
+
+    // Description prefixes ("Shell:", "Window:") in first-seen order. The
+    // comments are the only categorisation the parser emits.
+    readonly property var keybindCategories: {
+        const categories = []
+        for (const bind of root.flatKeybinds) {
+            const comment = bind?.comment ?? ""
+            const index = comment.indexOf(":")
+            if (index <= 0) continue
+            const category = comment.substring(0, index).trim()
+            if (category.length > 0 && !categories.includes(category))
+                categories.push(category)
+        }
+        return categories
+    }
+
     Connections {
         target: Hyprland
 
