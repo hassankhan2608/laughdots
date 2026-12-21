@@ -1,0 +1,20 @@
+pkgname=custard-widgets
+pkgver=1
+pkgrel=2
+pkgdesc="custard dotfiles: tools the shell widgets and scripts call"
+arch=(any)
+license=(GPL-3.0-or-later)
+groups=(custard)
+depends=(
+  # shell widgets and scripts
+  fuzzel translate-shell libqalculate wlogout glib2 jq curl bc libnotify libsecret
+  xdg-utils xdg-user-dirs zip unzip
+  # AI chat LaTeX rendering (pkg/microtex)
+  microtex
+)
+optdepends=(
+  'librsvg: SVG attachments in AI chat'
+  'ollama: local models in AI chat'
+  'github-cli: share dashboard presets'
+  'cloudflare-warp-bin: the WARP quick toggle'
+)

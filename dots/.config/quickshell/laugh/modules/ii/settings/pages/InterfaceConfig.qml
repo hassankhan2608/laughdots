@@ -473,6 +473,17 @@ ContentPage {
                             onValueChanged: { Config.options.sidebar.phone.tailscalePort = value }
                         }
                     }
+                    ConfigSelectionArray {
+                        text: Translation.tr("Layout")
+                        icon: "view_sidebar"
+                        Layout.fillWidth: false
+                        currentValue: Config.options.sidebar.left.layout
+                        onSelected: newValue => { Config.options.sidebar.left.layout = newValue }
+                        options: [
+                            { displayName: Translation.tr("Home page (default)"), icon: "home", value: "home" },
+                            { displayName: Translation.tr("Tab strip"), icon: "tab", value: "tabs" }
+                        ]
+                    }
                 }
             }
         }
