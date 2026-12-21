@@ -421,6 +421,60 @@ ContentPage {
                     }
                 }
             }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                implicitHeight: phoneCol.implicitHeight + 24
+                radius: Appearance.rounding.normal
+                color: Appearance.colors.colLayer1
+                border.width: 1
+                border.color: "transparent"
+
+                ColumnLayout {
+                    id: phoneCol
+                    anchors { fill: parent; margins: 12 }
+                    spacing: 8
+
+                    RowLayout {
+                        spacing: 8
+                        ConfigSwitch {
+                            buttonIcon: "smartphone"
+                            text: Translation.tr("Phone")
+                            checked: Config.options.sidebar.phone.enable
+                            onCheckedChanged: { Config.options.sidebar.phone.enable = checked }
+                        }
+                        ConfigSwitch {
+                            buttonIcon: "sync"
+                            text: Translation.tr("Auto-connect over Tailscale")
+                            checked: Config.options.sidebar.phone.autoConnect
+                            onCheckedChanged: { Config.options.sidebar.phone.autoConnect = checked }
+                        }
+                    }
+
+                    RowLayout {
+                        spacing: 8
+                        ConfigTextArea {
+                            Layout.fillWidth: true
+                            buttonIcon: "hub"
+                            text: Translation.tr("Tailscale host")
+                            description: Translation.tr("Android ADB target reachable through Tailscale")
+                            placeholderText: "lux-cyberverse"
+                            value: Config.options.sidebar.phone.tailscaleHost
+                            onValueChanged: { Config.options.sidebar.phone.tailscaleHost = value }
+                        }
+                        ConfigSpinBox {
+                            icon: "settings_ethernet"
+                            text: Translation.tr("ADB port")
+                            value: Config.options.sidebar.phone.tailscalePort
+                            from: 1
+                            to: 65535
+                            stepSize: 1
+                            onValueChanged: { Config.options.sidebar.phone.tailscalePort = value }
+                        }
+                    }
+                }
+            }
         }
 
         ContentSection {

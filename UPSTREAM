@@ -1,0 +1,10 @@
+# name  sha
+pc      fdbcc083bc524ee8ec14251916740892ec7676c5
+ii      cbd6bd02f80547431d0e68b095f1d3ae4aeab201
+# pc    -> dots/.config/quickshell/laugh/  (remote: pc, https://github.com/pctrade/end4-pC)
+# ii    -> dots/ + dots-extra/             (remote: ii, https://github.com/end-4/dots-hyprland)
+# Previous bases (2026-12-21 port): pc 584cd9ef9053e81770dc3882ecbb88d5f6d28bce, ii e0f2a34949ab7452504d078b5942aa3f3e808e34
+# User-kept on conflict (upstream deferred): Config.qml omni toggles, LauncherSearch.qml,
+# SearchBar.qml, DockStyle/DockAppButton/DragApps qml, Updates* (paru-first), switchwall.sh
+# (paru-first), super_menu_helper.py. Phone stack grafted from ugly-custard/dots (services,
+# sidebar sub-pages, widgets) merged with PhoneMirror (Tailscale mirror retained).
