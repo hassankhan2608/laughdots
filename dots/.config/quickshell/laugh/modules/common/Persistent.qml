@@ -67,6 +67,23 @@ Singleton {
                 property int tabIndex: 0
             }
 
+            // Typing test scores. Only aggregate metrics are kept - never the
+            // target text and never the keys that were actually pressed.
+            property JsonObject typingTest: JsonObject {
+                property list<var> recentResults: []
+                property list<var> personalBests: []
+                // Lifetime tallies. They outlive `recentResults`, which is
+                // capped, so "tests completed" stays true after the oldest
+                // results have been pruned away.
+                property int testsStarted: 0
+                property int testsCompleted: 0
+                property real secondsTyping: 0
+                // [{ d: "YYYY-MM-DD", n: tests }], one entry per active day,
+                // bounded to roughly a year - enough for the activity map and
+                // far smaller than keeping every result to derive it.
+                property list<var> activity: []
+            }
+
             property JsonObject sidebar: JsonObject {
                 property JsonObject bottomGroup: JsonObject {
                     property bool collapsed: false
@@ -86,11 +103,11 @@ Singleton {
 
             property JsonObject record: JsonObject {
                 property bool enable: false
-            }
-
-            property JsonObject vpn: JsonObject {
-                property bool restoreOnStartup: false
-                property string lastConnectedUuid: ""
+                // Unix seconds the current recording started, 0 when idle.
+                // Written by record.sh beside `enable`, and persisted for
+                // the same reason: the recording outlives the shell, and
+                // the bar's elapsed timer has to survive a restart.
+                property real startedAt: 0
             }
 
             property JsonObject overlay: JsonObject {
@@ -171,6 +188,39 @@ Singleton {
                     property bool running: false
                     property int duration: 0
                     property int start: 0
+                }
+            }
+
+            property JsonObject phone: JsonObject {
+                // The device the Phone tab is about, and the ones it was
+                // about recently (MRU, newest first).
+                property string activeDeviceId: ""
+                property list<string> recentDeviceIds: []
+                // The last notification sweep, so the tab is not empty
+                // before the first one after a restart.
+                property string cachedNotificationsJson: ""
+                // The last host:port `adb connect` reached. Dialled directly
+                // when mDNS is silent: phones in Wi-Fi power save drop
+                // multicast, and the port only moves when Wireless debugging
+                // restarts.
+                property string lastAdbAddress: ""
+                property JsonObject scrcpy: JsonObject {
+                    property list<string> recentPackages: []
+                }
+                property JsonObject camera: JsonObject {
+                    property string lastMode: "wifi"
+                    property string lastIp: ""
+                    property int lastPort: 4747
+                }
+                property JsonObject mic: JsonObject {
+                    // The user's real default sink while it is swapped to
+                    // DroidCam-Mic for scrcpy's stream to land on. Persisted
+                    // so a shell restart mid-launch can put it back.
+                    property string originalDefaultSink: ""
+                    property string lastBackend: ""
+                    property string lastMode: "wifi"
+                    property string lastIp: ""
+                    property int lastPort: 4748
                 }
             }
         }

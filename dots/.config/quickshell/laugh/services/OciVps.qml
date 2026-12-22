@@ -37,10 +37,6 @@ Singleton {
 
     readonly property int pollInterval: Config.options.sidebar?.ociVps?.pollInterval ?? 900000
     readonly property bool enableService: Config.options.sidebar?.ociVps?.enable ?? true
-    onEnableServiceChanged: {
-        // Turning the panel back on should show meters now, not after a poll.
-        if (root.enableService && root.configured) root.refresh()
-    }
 
     // ---- detection ----
     property bool configured: false
@@ -250,8 +246,8 @@ Singleton {
         root.pendingInstanceId = instanceId
         root.pendingAction = action
         actionProc.command = [
-            "bash",
-            FileUtils.trimFileProtocol(`${Directories.scriptPath}/oci/vps_status-venv.sh`),
+            "python3",
+            FileUtils.trimFileProtocol(`${Directories.scriptPath}/oci/vps_status.py`),
             "--profile", profile,
             "--instance-id", instanceId,
             "--action", action
@@ -275,8 +271,8 @@ Singleton {
         // which accounts exist is the config file's answer rather than a
         // setting to keep in step with it.
         command: [
-            "bash",
-            FileUtils.trimFileProtocol(`${Directories.scriptPath}/oci/vps_status-venv.sh`)
+            "python3",
+            FileUtils.trimFileProtocol(`${Directories.scriptPath}/oci/vps_status.py`)
         ]
         stdout: StdioCollector {
             id: statusCollector

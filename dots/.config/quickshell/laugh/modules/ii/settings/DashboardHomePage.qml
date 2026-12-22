@@ -722,6 +722,24 @@ Item {
 
                             RippleButton {
                                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                implicitWidth: 40
+                                implicitHeight: 40
+                                buttonRadius: 20
+                                colBackground: Qt.rgba(1, 1, 1, 0.1)
+                                colBackgroundHover: Qt.rgba(1, 1, 1, 0.2)
+                                downAction: () => DotsUpdater.runRebuildQuickshell()
+                                contentItem: Item {
+                                    MaterialSymbol {
+                                        anchors.centerIn: parent
+                                        text: "build"
+                                        iconSize: 22
+                                        color: Appearance.colors.colOnTertiaryContainer
+                                    }
+                                }
+                            }
+
+                            RippleButton {
+                                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                                 visible: Updates.available
                                 implicitWidth: 40
                                 implicitHeight: 40
@@ -769,6 +787,29 @@ Item {
                                 }
                             }
 
+                            RippleButton {
+                                Layout.fillWidth: true
+                                implicitHeight: 38
+                                buttonRadius: 19
+                                colBackground: Qt.rgba(1, 1, 1, 0.12)
+                                colBackgroundHover: Qt.rgba(1, 1, 1, 0.22)
+                                downAction: () => DotsUpdater.runUpdateDots()
+                                contentItem: RowLayout {
+                                    spacing: 6
+                                    Item { Layout.fillWidth: true }
+                                    MaterialSymbol {
+                                        text: "deployed_code_update"
+                                        iconSize: 18
+                                        color: Appearance.colors.colOnTertiaryContainer
+                                    }
+                                    StyledText {
+                                        text: Translation.tr("Update Dots")
+                                        font.weight: Font.Medium
+                                        color: Appearance.colors.colOnTertiaryContainer
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                }
+                            }
                         }
                     }
                 }

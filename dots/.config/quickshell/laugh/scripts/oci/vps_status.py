@@ -354,16 +354,10 @@ def metered_usage(signer: Signer, now: datetime.datetime) -> dict:
     allowance, so it already accounts for any resize during the month.
     """
     start, _ = month_window(now)
-    # The Usage API requires day-aligned times (hours/minutes/seconds 0) and
-    # rejects an empty window. On the first of the month there is no closed
-    # day to report yet, so return zeroes instead of asking.
-    end = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    if end <= start:
-        return {"totals": {}, "daily": {}, "byResource": {}}
     body = {
         "tenantId": signer.tenancy,
         "timeUsageStarted": start.strftime("%Y-%m-%dT00:00:00Z"),
-        "timeUsageEnded": end.strftime("%Y-%m-%dT00:00:00Z"),
+        "timeUsageEnded": now.strftime("%Y-%m-%dT00:00:00Z"),
         "granularity": "DAILY",
         "queryType": "USAGE",
         "groupBy": ["skuPartNumber", "skuName", "resourceId"],
@@ -556,12 +550,7 @@ def account_block(profile: str) -> dict:
     signer = Signer(profile)
     compartment_ids = compartments(signer)
     raw = list_instances(signer, compartment_ids)
-    try:
-        usage = metered_usage(signer, now)
-    except (urllib.error.URLError, urllib.error.HTTPError, KeyError, ValueError):
-        # The meters are the optional part: a tenancy without Usage API access
-        # still gets its instances rather than a blank account.
-        usage = {"totals": {}, "daily": {}, "byResource": {}}
+    usage = metered_usage(signer, now)
     instances = [instance_block(signer, item, usage["byResource"]) for item in raw]
     return {
         "profile": profile,

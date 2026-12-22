@@ -5,12 +5,9 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 
+// Inset with the rows it divides, like every other edge inside the sidebar.
 Rectangle {
     implicitHeight: 1
-    color: Appearance.colors.colOutline
+    color: Appearance.colors.colOutlineVariant
     Layout.fillWidth: true
-    Layout.leftMargin: -Appearance.rounding.large
-    Layout.rightMargin: -Appearance.rounding.large
-    Layout.topMargin: -8
-    Layout.bottomMargin: -8
 }

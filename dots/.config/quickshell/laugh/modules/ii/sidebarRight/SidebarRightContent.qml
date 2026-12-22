@@ -20,6 +20,7 @@ import qs.modules.ii.sidebarRight.nightLight
 import qs.modules.ii.sidebarRight.volumeMixer
 import qs.modules.ii.sidebarRight.wifiNetworks
 import qs.modules.ii.sidebarRight.vpn
+import qs.modules.ii.sidebarRight.tailscale
 import qs.modules.ii.sidebarRight.iconPicker
 
 Item {
@@ -42,8 +43,9 @@ Item {
         : [{ id: "layout", name: Translation.tr("Layout"), icon: "dashboard_customize" }]
     property bool showIconPickerDialog: false
 
-    readonly property bool animatedEntrance: WM.compositor !== "hyprland"
-    readonly property bool sidebarOpen: GlobalStates.sidebarRightOpen
+    // The panel body, exposed so the hosting window can scope its compositor
+    // blur region to it (see WindowBlurRegion in SidebarRight.qml).
+    readonly property Item backgroundItem: sidebarRightBackground
 
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
     readonly property var realPlayers: MprisController.players
@@ -109,6 +111,8 @@ Item {
                 root.showBluetoothDialog = false;
                 root.showAudioOutputDialog = false;
                 root.showAudioInputDialog = false;
+                root.showNightLightDialog = false;
+                root.showIconPickerDialog = false;
             }
         }
     }
@@ -158,6 +162,8 @@ Item {
             id: sectionColumn
             anchors.fill: parent
             anchors.margins: sidebarPadding
+            // Keep the edit toolbar from covering the last section.
+            anchors.bottomMargin: sidebarPadding + (root.editMode ? editToolbar.height + 22 : 0)
             itemSpacing: sidebarPadding
             order: root.sectionOrder
             editMode: root.editMode && root.editTab === "layout"
@@ -186,7 +192,8 @@ Item {
         case "media":
             return root.activePlayer !== null && sidebar.mediaPlayer
         case "bottom":
-            return sidebar.bottomGroup
+            // Toggle editing grows the grid past the panel; the calendar has nothing to edit.
+            return sidebar.bottomGroup && !(root.editMode && root.editTab === "toggles")
         default:
             return true
         }
@@ -447,6 +454,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: Appearance.rounding.normal
+                // The panel inside already paints colLayer1 when glass is off; painting it here too doubles it.
                 color: Config.options.background.widgets.glass.enable ? Appearance.colors.colLayer1 : "transparent"
 
                 WindowGlass {
@@ -493,6 +501,12 @@ Item {
                 function onOpenNightLightDialog() { root.showNightLightDialog = true; }
                 function onOpenWifiDialog() { root.showWifiDialog = true; }
                 function onOpenVpnDialog() { root.showVpnDialog = true; }
+                function onOpenPhoneTab() {
+                    PhoneConnect.refresh();
+                    GlobalStates.sidebarLeftTab = "phone";
+                    GlobalStates.sidebarLeftOpen = true;
+                    GlobalStates.sidebarRightOpen = false;
+                }
             }
         }
     }
@@ -613,7 +627,7 @@ Item {
     ToggleDialog {
         shownPropertyString: "showVpnDialog"
         dialog: VpnDialog {}
-        onShownChanged: if (shown) Vpn.refreshProfiles()
+        onShownChanged: if (shown) Vpn.refresh()
     }
 
     ToggleDialog {
@@ -628,22 +642,25 @@ Item {
         readonly property bool shown: root[shownPropertyString]
         anchors.fill: parent
 
-        onShownChanged: if (shown) toggleDialogLoader.active = true;
-        active: shown
-        onActiveChanged: {
-            if (active) {
+        // Driven from `shown` rather than bound to it, so the dialog plays its
+        // close animation before it unloads.
+        active: false
+        onShownChanged: {
+            if (shown) {
+                active = true;
                 item.show = true;
                 item.forceActiveFocus();
+            } else if (item) {
+                item.show = false;
             }
         }
         Connections {
             target: toggleDialogLoader.item
             function onDismiss() {
-                toggleDialogLoader.item.show = false
                 root[toggleDialogLoader.shownPropertyString] = false;
             }
             function onVisibleChanged() {
-                if (toggleDialogLoader.item && !toggleDialogLoader.item.visible && !root[toggleDialogLoader.shownPropertyString])
+                if (!toggleDialogLoader.item.visible && !toggleDialogLoader.shown)
                     toggleDialogLoader.active = false;
             }
         }

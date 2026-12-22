@@ -31,6 +31,10 @@ RippleButton {
     z: root.magnifyActive && root.magnifyValue ? root.magnifyValue.scale : 0
     transform: Translate { x: root.magnifyActive && root.magnifyValue ? root.magnifyValue.shift : 0 }
 
+
+    Component.onCompleted: if (root.magnifiable) root.magnifyId = DockMagnify.register(root)
+    Component.onDestruction: DockMagnify.unregister(root.magnifyId)
+
     // Hover tracking shared by the dock's buttons (the preview popup reads it).
     // The owner has `lastHoveredButton` and `buttonHovered`.
     property var hoverOwner: null
@@ -95,9 +99,6 @@ RippleButton {
             list[next].activate();
         }
     }
-
-    Component.onCompleted: if (root.magnifiable) root.magnifyId = DockMagnify.register(root)
-    Component.onDestruction: DockMagnify.unregister(root.magnifyId)
 
     background.implicitHeight: DockStyle.buttonBase
     background.implicitWidth: DockStyle.buttonBase

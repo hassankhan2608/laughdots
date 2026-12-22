@@ -22,8 +22,9 @@ Singleton {
     property bool wifiConnecting: connectProc.running
     property WifiAccessPoint wifiConnectTarget
     readonly property list<WifiAccessPoint> wifiNetworks: []
-    readonly property WifiAccessPoint active: wifiNetworks.find(n => n.active) ?? null
-    readonly property list<var> friendlyWifiNetworks: [...wifiNetworks].sort((a, b) => {
+    // Hot reload can leave a destroyed (null) access point in the list until the next scan.
+    readonly property WifiAccessPoint active: wifiNetworks.find(n => n?.active) ?? null
+    readonly property list<var> friendlyWifiNetworks: [...wifiNetworks].filter(n => n).sort((a, b) => {
         if (a.active && !b.active)
             return -1;
         if (!a.active && b.active)
@@ -167,12 +168,19 @@ Singleton {
         updatePublicIp.running = true;
     }
 
+    // Consumers (e.g. ProtonVpn) debounce a refresh off this instead of polling.
+    signal monitorEvent()
+
     Process {
         id: subscriber
         running: true
-        command: ["nmcli", "monitor"]
+        // setpriv: Quickshell doesn't reap children when it's killed.
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "nmcli", "monitor"]
         stdout: SplitParser {
-            onRead: root.update()
+            onRead: {
+                root.update();
+                root.monitorEvent();
+            }
         }
     }
 
@@ -251,7 +259,7 @@ Singleton {
     Process {
         id: updateNetworkDetails
         running: true
-        command: ["sh", "-c", "device=$(nmcli -t -f DEVICE,TYPE,STATE device status | awk -F: '$3 == \"connected\" && $2 ~ /^(wifi|ethernet)$/ { print $1; exit }'); if [ -n \"$device\" ]; then nmcli -t -f GENERAL.DEVICE,GENERAL.HWADDR,IP4.ADDRESS,IP4.GATEWAY device show \"$device\"; fi"]
+        command: ["sh", "-c", "device=$(nmcli -t -f DEVICE,TYPE,STATE device status | awk -F: '$3 == \"connected\" && $2 ~ /^(wifi|ethernet)$/ { print $1; exit }'); if [ -n \"$device\" ]; then nmcli -t -e no -f GENERAL.DEVICE,GENERAL.HWADDR,IP4.ADDRESS,IP4.GATEWAY device show \"$device\"; fi"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let networkInterface = "";
@@ -372,12 +380,12 @@ Singleton {
 
                 const rNetworks = root.wifiNetworks;
 
-                const destroyed = rNetworks.filter(rn => !wifiNetworks.find(n => n.frequency === rn.frequency && n.ssid === rn.ssid && n.bssid === rn.bssid));
+                const destroyed = rNetworks.filter(rn => !rn || !wifiNetworks.find(n => n.frequency === rn.frequency && n.ssid === rn.ssid && n.bssid === rn.bssid));
                 for (const network of destroyed)
-                    rNetworks.splice(rNetworks.indexOf(network), 1).forEach(n => n.destroy());
+                    rNetworks.splice(rNetworks.indexOf(network), 1).forEach(n => n?.destroy());
 
                 for (const network of wifiNetworks) {
-                    const match = rNetworks.find(n => n.frequency === network.frequency && n.ssid === network.ssid && n.bssid === network.bssid);
+                    const match = rNetworks.find(n => n?.frequency === network.frequency && n.ssid === network.ssid && n.bssid === network.bssid);
                     if (match) {
                         match.lastIpcObject = network;
                     } else {

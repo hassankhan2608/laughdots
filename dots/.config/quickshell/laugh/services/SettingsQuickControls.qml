@@ -175,6 +175,9 @@ Singleton {
         "desktop:Show alignment grid while dragging": root.optionSwitch("background.showGrid"),
         "desktop:Show snap lines when dropping": root.optionSwitch("background.showSnapLines"),
 
+        "interface:Animation speed": root.optionSlider("appearance.motion.multiplier", 0.5, 2.5, [1], false),
+        "interface:Reduce motion": root.optionSwitch("appearance.motion.reduceMotion"),
+
         "interface:Transparency/Enable": root.optionSwitch("appearance.transparency.enable"),
         "interface:Automatic (from wallpaper)": root.optionSwitch("appearance.transparency.automatic"),
         "interface:Transparency/Background": root.optionSlider("appearance.transparency.backgroundTransparency", 0, 0.6, [0.11]),
@@ -188,8 +191,6 @@ Singleton {
         "interface:Follow Album Colors": root.optionSwitch("sidebar.media.artColors"),
         "interface:Enable Translator": root.optionSwitch("sidebar.translator.enable"),
         "interface:Enable Football": root.optionSwitch("sidebar.football.enable"),
-        "interface:Enable Tailnet": root.optionSwitch("sidebar.tailnet.enable"),
-        "interface:Oracle Cloud VPS": root.optionSwitch("sidebar.ociVps.enable"),
         "interface:Football/Alerts": root.optionSwitch("sidebar.football.alerts"),
         "interface:Football/Scope": root.optionSelect("sidebar.football.alertsScope", [
             { displayName: Translation.tr("My parlay"), icon: "layers", value: "parlay" },
@@ -243,6 +244,7 @@ Singleton {
         "interface:Show Widgets": root.optionSwitch("lock.showWidgets"),
         "interface:Show Toolbars": root.optionSwitch("lock.showToolbars"),
         "interface:Show media player info": root.optionSwitch("lock.showMedia"),
+        "interface:Enable OLED screensaver": root.optionSwitch("screensaver.enable"),
         "interface:Require password to power off/restart": root.optionSwitch("lock.security.requirePasswordToPower"),
         "interface:Also unlock keyring": root.optionSwitch("lock.security.unlockKeyring"),
         "interface:Center clock": root.optionSwitch("lock.centerClock"),
@@ -442,11 +444,6 @@ Singleton {
 
         "services:Use Levenshtein distance-based algorithm instead of fuzzy": root.toggle(() => Config.options.search.sloppy, v => Config.options.search.sloppy = v),
         "services:Show clipboard preview popups": root.optionSwitch("search.clipboardPreviewPopup"),
-        "services:File & folder search (/)": root.toggle(() => Config.options.search.omni.enableFileSearch, v => Config.options.search.omni.enableFileSearch = v),
-        "services:Browser & launcher history suggestions": root.toggle(() => Config.options.search.omni.enableBrowserHistory, v => Config.options.search.omni.enableBrowserHistory = v),
-        "services:Direct URL / domain launch": root.toggle(() => Config.options.search.omni.enableDirectUrl, v => Config.options.search.omni.enableDirectUrl = v),
-        "services:AI quick-launch shortcuts": root.toggle(() => Config.options.search.omni.enableAiShortcuts, v => Config.options.search.omni.enableAiShortcuts = v),
-        "services:Spotify play & queue shortcuts": root.toggle(() => Config.options.search.omni.enableSpotify, v => Config.options.search.omni.enableSpotify = v),
         "services:Enable update checks": root.toggle(() => Config.options.updates.enableCheck, v => Config.options.updates.enableCheck = v),
         "services:Enable GPS based location": root.toggle(() => Config.options.bar.weather.enableGPS, v => Config.options.bar.weather.enableGPS = v),
         "services:Fahrenheit unit": root.toggle(() => Config.options.bar.weather.useUSCS, v => Config.options.bar.weather.useUSCS = v),

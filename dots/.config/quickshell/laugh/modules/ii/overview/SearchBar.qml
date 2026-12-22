@@ -46,6 +46,7 @@ RowLayout {
             case SearchBar.SearchPrefixType.SpotifyPlay: return MaterialShape.Shape.SoftBurst;
             case SearchBar.SearchPrefixType.SpotifyQueue: return MaterialShape.Shape.Clover4Leaf;
             case SearchBar.SearchPrefixType.Action: return MaterialShape.Shape.Pill;
+            case SearchBar.SearchPrefixType.App: return MaterialShape.Shape.Clover4Leaf;
             case SearchBar.SearchPrefixType.Clipboard: return MaterialShape.Shape.Gem;
             case SearchBar.SearchPrefixType.Emojis: return MaterialShape.Shape.Sunny;
             case SearchBar.SearchPrefixType.Symbols: return MaterialShape.Shape.Clover4Leaf;
@@ -60,6 +61,7 @@ RowLayout {
             case SearchBar.SearchPrefixType.SpotifyPlay: return "play_circle";
             case SearchBar.SearchPrefixType.SpotifyQueue: return "queue_music";
             case SearchBar.SearchPrefixType.Action: return Config.options.search.omni.enableFileSearch ? "folder_open" : "settings_suggest";
+            case SearchBar.SearchPrefixType.App: return "apps";
             case SearchBar.SearchPrefixType.Clipboard: return "content_paste_search";
             case SearchBar.SearchPrefixType.Emojis: return "add_reaction";
             case SearchBar.SearchPrefixType.Symbols: return "interests";

@@ -19,6 +19,11 @@ ShellRoot {
 
     ReloadPopup {}
 
+    // Keep the recorder service alive: its replay daemon, IPC handler and
+    // global shortcuts must exist even before any UI references it.
+    readonly property var _screenRecord: ScreenRecord
+    readonly property var _gameDetector: Config.ready && WM.compositor === "hyprland" ? GameDetector : null
+
     Process {
         id: autostartProc
         command: ["python3", `${Directories.scriptPath}/hyprland/autostart.py`]
@@ -38,6 +43,13 @@ ShellRoot {
                 Config.options.hyprland.autostartApps.apps.length > 0) {
                 autostartProc.running = true
             }
+
+            // Gated here, not in onCompleted: before the file loads every
+            // option still reads its default.
+            if (Config.options.sidebar.football.enable)
+                Football.load()
+            if (Config.options.sidebar.media.showLyrics || Config.options.bar.media.showLyrics)
+                LyricsService.restartLyrics()
         }
     }
 
@@ -48,9 +60,8 @@ ShellRoot {
         ConflictKiller.load()
         Cliphist.refresh()
         Wallpapers.load()
-        Football.load()
         Updates.load()
-        LyricsService.restartLyrics()
+        Idle.load()
     }
     
     PanelFamilyLoader {

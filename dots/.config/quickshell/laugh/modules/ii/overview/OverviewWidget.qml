@@ -53,6 +53,7 @@ Item {
 
     property Component windowComponent: OverviewWindow {}
     property list<OverviewWindow> windowWidgets: []
+    readonly property Item backgroundItem: overviewBackground // the painted card, for the input mask
     
     function getWsRow(ws) {
         // 1-indexed workspace, 0-indexed row
@@ -347,7 +348,8 @@ Item {
                         StyledToolTip {
                             extraVisibleCondition: false
                             alternativeVisibleCondition: dragArea.containsMouse && !window.Drag.active
-                            text: `${windowData?.title}\n[${windowData?.class}] ${windowData?.xwayland ? "[XWayland] " : ""}`
+                            // The Toplevel's title is live; windowData's is patched without notice.
+                            text: `${window.toplevel?.title ?? window.windowData?.title}\n[${window.windowData?.class}] ${window.windowData?.xwayland ? "[XWayland] " : ""}`
                         }
                     }
                 }

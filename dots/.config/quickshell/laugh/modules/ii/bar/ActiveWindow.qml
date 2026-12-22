@@ -22,6 +22,8 @@ Item {
     property string activeWindowAddress: activeWindow?.HyprlandToplevel?.address ? `0x${activeWindow.HyprlandToplevel.address}` : ""
     property bool focusingThisMonitor: WM.focusedMonitor?.name === monitor?.name
     property var biggestWindow: WM.biggestWindowForWorkspace(WM.activeWorkspaceForMonitor(monitor?.name)?.id ?? 1)
+    // HyprlandData patches titles without notice; the Toplevel's is live.
+    readonly property Toplevel biggestToplevel: ToplevelManager.toplevels.values.find(t => `0x${t.HyprlandToplevel?.address}` === root.biggestWindow?.address) ?? null
 
     property string activeAppClass: {
         if (!root.focusingThisMonitor || !root.activeWindow?.activated)
@@ -34,13 +36,6 @@ Item {
             return SystemAppearance.iconPath("user-desktop", "image-missing")
         return SystemAppearance.iconPath(AppSearch.guessIcon(root.activeAppClass), 
             SystemAppearance.iconPath("user-desktop", "image-missing"))     // ← fallback Desktop
-    }
-
-    Component.onCompleted: {
-        console.log("appId:", root.activeWindow?.appId)
-        console.log("class:", root.biggestWindow?.class)
-        console.log("guessIcon:", AppSearch.guessIcon(root.activeAppClass))
-        console.log("iconPath:", root.mainAppIconSource)
     }
 
     implicitWidth:  vertical ? Appearance.sizes.verticalBarWidth : Math.min(colLayout.implicitWidth + 12, 280)
@@ -88,7 +83,7 @@ Item {
             elide: Text.ElideRight
             text: root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow ?
                 root.activeWindow?.title :
-                (root.biggestWindow?.title) ?? `${Translation.tr("Workspace")} ${WM.activeWorkspaceForMonitor(monitor?.name)?.id ?? 1}`
+                (root.biggestToplevel?.title ?? root.biggestWindow?.title) ?? `${Translation.tr("Workspace")} ${WM.activeWorkspaceForMonitor(monitor?.name)?.id ?? 1}`
         }
     }
 }

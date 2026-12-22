@@ -27,8 +27,8 @@ confirm() {
 install_gh() {
     local cmd
     if command -v pacman >/dev/null 2>&1; then
-        if command -v paru >/dev/null 2>&1; then
-            cmd="paru -S --needed github-cli"
+        if command -v yay >/dev/null 2>&1; then
+            cmd="yay -S --needed github-cli"
         elif command -v paru >/dev/null 2>&1; then
             cmd="paru -S --needed github-cli"
         else

@@ -112,6 +112,9 @@ QtObject {
     readonly property var custom: ({
         "bar:Claude Code": { type: "switch", get: () => Config.options.bar.aiUsage.claudeEnabled, set: v => { Config.options.bar.aiUsage.claudeEnabled = v; } },
         "bar:Codex": { type: "switch", get: () => Config.options.bar.aiUsage.codexEnabled, set: v => { Config.options.bar.aiUsage.codexEnabled = v; } },
+        "bar:Popup Claude": { type: "switch", get: () => !Config.options.bar.aiUsage.popupHidden.includes("anthropic"), set: v => OmpLimits.setPopupShown("anthropic", v) },
+        "bar:Popup Codex": { type: "switch", get: () => !Config.options.bar.aiUsage.popupHidden.includes("openai-codex"), set: v => OmpLimits.setPopupShown("openai-codex", v) },
+        "bar:Popup Copilot": { type: "switch", get: () => !Config.options.bar.aiUsage.popupHidden.includes("github-copilot"), set: v => OmpLimits.setPopupShown("github-copilot", v) },
         "bar:Bar style": { type: "select", get: () => Config.options.bar.cornerStyle, set: v => { Config.options.bar.cornerStyle = v; }, options: [{ displayName: Translation.tr("Hug"), icon: "line_curve", value: 0 }, { displayName: Translation.tr("Split Hug"), icon: "splitscreen", value: 6 }, { displayName: Translation.tr("Float"), icon: "view_day", value: 1 }, { displayName: Translation.tr("Islands"), icon: "crop_3_2", value: 2 }, { displayName: Translation.tr("M3"), icon: "interests", value: 3 }, { displayName: Translation.tr("M3 Hug"), icon: "category", value: 4 }, { displayName: Translation.tr("Panel"), icon: "toolbar", value: 5 }] },
         "bar:Group color": { type: "select", get: () => Config.options.bar.groupColor, set: v => { Config.options.bar.groupColor = v; }, get options() { return ["primaryContainer", "secondaryContainer", "tertiaryContainer", "layer1", "layer0"].map(name => ({ value: name, color: roleColor(name) })); } },
         "interface:Football/Goal file": { type: "text", get: () => Config.options.sidebar.football.goalSoundPath, set: v => { Config.options.sidebar.football.goalSoundPath = v; } },
@@ -189,6 +192,7 @@ QtObject {
         "desktop:Text color": { type: "select", get: () => Config.options.background.widgets.customText.color, set: v => { Config.options.background.widgets.customText.color = v; }, get options() { return ["primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer", "layer1", "layer0"].map(name => ({ value: name, color: Appearance.getColorFromName(name) })); } },
         "interface:AI policy": { type: "select", get: () => Config.options.policies.ai, set: v => { Config.options.policies.ai = v; }, options: [{ displayName: Translation.tr("No"), icon: "close", value: 0 }, { displayName: Translation.tr("Yes"), icon: "check", value: 1 }, { displayName: Translation.tr("Local"), icon: "sync_saved_locally", value: 2 }] },
         "interface:Weeb policy": { type: "select", get: () => Config.options.policies.weeb, set: v => { Config.options.policies.weeb = v; }, options: [{ displayName: Translation.tr("No"), icon: "close", value: 0 }, { displayName: Translation.tr("Yes"), icon: "check", value: 1 }, { displayName: Translation.tr("Closet"), icon: "ev_shadow", value: 2 }] },
+        "interface:Left Sidebar/Layout": { type: "select", get: () => Config.options.sidebar.left.layout, set: v => { Config.options.sidebar.left.layout = v; }, options: [{ displayName: Translation.tr("Home page (default)"), icon: "home", value: "home" }, { displayName: Translation.tr("Tab strip"), icon: "tab", value: "tabs" }] },
         "interface:Overview order horizontal": { type: "select", get: () => Config.options.overview.orderRightLeft, set: v => { Config.options.overview.orderRightLeft = v; }, options: [{ displayName: Translation.tr("Left to right"), icon: "arrow_forward", value: 0 }, { displayName: Translation.tr("Right to left"), icon: "arrow_back", value: 1 }] },
         "interface:Overview order vertical": { type: "select", get: () => Config.options.overview.orderBottomUp, set: v => { Config.options.overview.orderBottomUp = v; }, options: [{ displayName: Translation.tr("Top-down"), icon: "arrow_downward", value: 0 }, { displayName: Translation.tr("Bottom-up"), icon: "arrow_upward", value: 1 }] },
         "interface:Hot corner bottom-left": { type: "select", get: () => Config.options.sidebar.cornerOpen.bottomLeftAction, set: v => { Config.options.sidebar.cornerOpen.bottomLeftAction = v; }, get options() { return GlobalStates.hotCornerOptions; } },
@@ -209,11 +213,6 @@ QtObject {
         "services:Prefix web": { type: "text", get: () => Config.options.search.prefix.webSearch, set: v => { Config.options.search.prefix.webSearch = v; } },
         "services:Prefix app": { type: "text", get: () => Config.options.search.prefix.app, set: v => { Config.options.search.prefix.app = v; } },
         "services:Prefix keybinds": { type: "text", get: () => Config.options.search.prefix.keybinds, set: v => { Config.options.search.prefix.keybinds = v; } },
-        "services:File & folder search (/)": { type: "toggle", get: () => Config.options.search.omni.enableFileSearch, set: v => { Config.options.search.omni.enableFileSearch = v; } },
-        "services:Browser & launcher history suggestions": { type: "toggle", get: () => Config.options.search.omni.enableBrowserHistory, set: v => { Config.options.search.omni.enableBrowserHistory = v; } },
-        "services:Direct URL / domain launch": { type: "toggle", get: () => Config.options.search.omni.enableDirectUrl, set: v => { Config.options.search.omni.enableDirectUrl = v; } },
-        "services:AI quick-launch shortcuts": { type: "toggle", get: () => Config.options.search.omni.enableAiShortcuts, set: v => { Config.options.search.omni.enableAiShortcuts = v; } },
-        "services:Spotify play & queue shortcuts": { type: "toggle", get: () => Config.options.search.omni.enableSpotify, set: v => { Config.options.search.omni.enableSpotify = v; } },
         "services:City name": { type: "text", get: () => Config.options.bar.weather.city, set: v => { Config.options.bar.weather.city = v; } },
         "general:Icon theme": { type: "select", get: () => Config.options.appearance.icons.theme, set: v => { Config.options.appearance.icons.theme = v; SystemAppearance.applyIconScheme(); }, get options() { return SystemAppearance.toOptions(SystemAppearance.iconThemes); } },
         "general:Follow icon color scheme": { type: "toggle", get: () => Config.options.appearance.icons.followScheme, set: v => { Config.options.appearance.icons.followScheme = v; SystemAppearance.applyIconScheme(); } },
@@ -232,7 +231,10 @@ QtObject {
         {
             page: Translation.tr("Bar"), title: Translation.tr("AI Usage"), icon: "neurology", requires: "aiUsage", cards: [
                 { type: "toggle", key: "bar:Claude Code", title: Translation.tr("Claude Code"), icon: "terminal", kw: "ai usage provider anthropic enable disable" },
-                { type: "toggle", key: "bar:Codex", title: Translation.tr("Codex"), icon: "code", kw: "ai usage provider openai enable disable" }
+                { type: "toggle", key: "bar:Codex", title: Translation.tr("Codex"), icon: "code", kw: "ai usage provider openai enable disable" },
+                { type: "toggle", key: "bar:Popup Claude", title: Translation.tr("Claude in popup"), icon: "terminal", kw: "ai usage popup provider anthropic show hide" },
+                { type: "toggle", key: "bar:Popup Codex", title: Translation.tr("Codex in popup"), icon: "code", kw: "ai usage popup provider openai show hide" },
+                { type: "toggle", key: "bar:Popup Copilot", title: Translation.tr("Copilot in popup"), icon: "smart_toy", kw: "ai usage popup provider github copilot show hide" }
             ]
         },
         {
@@ -340,6 +342,12 @@ QtObject {
             ]
         },
         {
+            page: Translation.tr("Interface"), title: Translation.tr("Motion"), icon: "speed", cards: [
+                { type: "slider", key: "interface:Animation speed", title: Translation.tr("Animation speed"), icon: "speed", percent: false, kw: "animation speed motion multiplier" },
+                { type: "toggle", key: "interface:Reduce motion", title: Translation.tr("Reduce motion"), icon: "accessibility_new", kw: "reduce motion accessibility animation" }
+            ]
+        },
+        {
             page: Translation.tr("Interface"), title: Translation.tr("Transparency"), icon: "opacity", cards: [
                 { type: "toggle", key: "interface:Automatic (from wallpaper)", title: Translation.tr("Auto transparency"), icon: "auto_awesome" },
                 { type: "slider", key: "interface:Transparency/Background", title: Translation.tr("Background"), icon: "opacity" },
@@ -365,9 +373,9 @@ QtObject {
                 { type: "toggle", key: "interface:Follow Album Colors", title: Translation.tr("Album colors"), icon: "palette" },
                 { type: "toggle", key: "interface:Enable Translator", title: Translation.tr("Translator"), icon: "translate" },
                 { type: "toggle", key: "interface:Enable Football", title: Translation.tr("Football"), icon: "sports_soccer", kw: "soccer parlay fixtures corners goals stats", action: { icon: "settings", tip: Translation.tr("Football sounds and alerts settings"), group: Translation.tr("General"), section: Translation.tr("Sounds") } },
-                { type: "toggle", key: "interface:Oracle Cloud VPS", title: Translation.tr("Oracle Cloud VPS"), icon: "cloud", kw: "oracle oci vps instance server cloud" },
                 { type: "select", key: "interface:AI policy", title: Translation.tr("AI"), icon: "smart_toy" },
-                { type: "select", key: "interface:Weeb policy", title: Translation.tr("Weeb"), icon: "playing_cards" }
+                { type: "select", key: "interface:Weeb policy", title: Translation.tr("Weeb"), icon: "playing_cards" },
+                { type: "select", key: "interface:Left Sidebar/Layout", title: Translation.tr("Layout"), icon: "view_sidebar" }
             ]
         },
         {
@@ -449,6 +457,7 @@ QtObject {
                 { type: "toggle", key: "interface:Show Widgets", title: Translation.tr("Widgets"), icon: "widgets" },
                 { type: "toggle", key: "interface:Show Toolbars", title: Translation.tr("Toolbars"), icon: "toolbar" },
                 { type: "toggle", key: "interface:Show media player info", title: Translation.tr("Media info"), icon: "music_note" },
+                { type: "toggle", key: "interface:Enable OLED screensaver", title: Translation.tr("OLED screensaver"), icon: "bedtime" },
                 { type: "toggle", key: "interface:Require password to power off/restart", title: Translation.tr("Password to power off"), icon: "password" },
                 { type: "toggle", key: "interface:Also unlock keyring", title: Translation.tr("Unlock keyring"), icon: "key" },
                 { type: "toggle", key: "interface:Center clock", title: Translation.tr("Center clock"), icon: "center_focus_strong" },
@@ -816,11 +825,6 @@ QtObject {
             page: Translation.tr("Services"), title: Translation.tr("Search"), icon: "search", cards: [
                 { type: "toggle", key: "services:Use Levenshtein distance-based algorithm instead of fuzzy", title: Translation.tr("Levenshtein search"), icon: "manage_search" },
                 { type: "toggle", key: "services:Show clipboard preview popups", title: Translation.tr("Clipboard previews"), icon: "preview" },
-                { type: "toggle", key: "services:File & folder search (/)", title: Translation.tr("File search (/)"), icon: "folder_open", kw: "omni search file folder path launcher" },
-                { type: "toggle", key: "services:Browser & launcher history suggestions", title: Translation.tr("Browser history"), icon: "history", kw: "omni search browser history firefox zen suggestions" },
-                { type: "toggle", key: "services:Direct URL / domain launch", title: Translation.tr("Direct URL launch"), icon: "language", kw: "omni search url domain website browser" },
-                { type: "toggle", key: "services:AI quick-launch shortcuts", title: Translation.tr("AI shortcuts"), icon: "neurology", kw: "omni search ai gpt chatgpt claude" },
-                { type: "toggle", key: "services:Spotify play & queue shortcuts", title: Translation.tr("Spotify shortcuts"), icon: "queue_music", kw: "omni search spotify play queue music" },
                 { type: "text", w: 2, key: "services:Base URL", title: Translation.tr("Web search base URL"), icon: "travel_explore" },
                 { type: "text", key: "services:Prefix action", title: Translation.tr("Prefix: Action"), icon: "bolt" },
                 { type: "text", key: "services:Prefix clipboard", title: Translation.tr("Prefix: Clipboard"), icon: "content_paste" },

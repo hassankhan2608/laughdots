@@ -18,7 +18,7 @@ Singleton {
 
     function lock() {
         if (WM.compositor === "niri") {
-            Quickshell.execDetached(["qs", "-c", "laugh", "ipc", "call", "lock", "activate"]);
+            Quickshell.execDetached(["qs", "-c", "end4-pC", "ipc", "call", "lock", "activate"]);
         } else {
             Quickshell.execDetached(["loginctl", "lock-session"]);
         }
@@ -46,17 +46,17 @@ Singleton {
     }
 
     function poweroff() {
-        closeAllWindows();
         Quickshell.execDetached(["bash", "-c", `systemctl poweroff || loginctl poweroff`]);
+        closeAllWindows();
     }
 
     function reboot() {
-        closeAllWindows();
         Quickshell.execDetached(["bash", "-c", `reboot || loginctl reboot`]);
+        closeAllWindows();
     }
 
     function rebootToFirmware() {
-        closeAllWindows();
         Quickshell.execDetached(["bash", "-c", `systemctl reboot --firmware-setup || loginctl reboot --firmware-setup`]);
+        closeAllWindows();
     }
 }

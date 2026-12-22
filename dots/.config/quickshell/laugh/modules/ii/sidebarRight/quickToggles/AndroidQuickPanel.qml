@@ -29,14 +29,14 @@ AbstractQuickPanel {
     readonly property real baseCellHeight: 56
 
     readonly property list<string> availableToggleTypes: {
-        const base = ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile","musicRecognition", "antiFlashbang", "vpn"]
+        const base = ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile","musicRecognition", "antiFlashbang", "vpn", "keycast", "phoneConnect"]
         return WM.compositor === "hyprland" ? base : base.filter(t => t !== "gameMode")
     }
     readonly property int columns: Config.options.sidebar.quickToggles.android.columns
     readonly property list<var> toggles: {
         if (!Config.ready) return []
         const raw = Config.options.sidebar.quickToggles.android.toggles
-        return WM.compositor === "hyprland" ? raw : raw.filter(t => !t || t.type !== "gameMode")
+        return raw.filter(t => t && root.availableToggleTypes.includes(t.type))
     }
     readonly property list<var> toggleRows: toggleRowsForList(toggles)
     readonly property list<var> unusedToggles: {
@@ -90,12 +90,6 @@ AbstractQuickPanel {
                     id: toggleRow
                     required property int index
                     property var rowData: root.toggleRows[index]
-                    property int startingIndex: {
-                        const rows = root.toggleRows;
-                        let sum = 0;
-                        for (let i = 0; i < index; i++) sum += rows[i].length;
-                        return sum;
-                    }
                     spacing: root.spacing
 
                     Repeater {
@@ -104,7 +98,6 @@ AbstractQuickPanel {
                             objectProp: "type"
                         }
                         delegate: AndroidToggleDelegateChooser {
-                            startingIndex: toggleRow.startingIndex
                             editMode: root.editMode
                             gridRef: usedRows
                             dropIndicatorRef: dropIndicator
@@ -118,6 +111,7 @@ AbstractQuickPanel {
                             onOpenNightLightDialog: root.openNightLightDialog()
                             onOpenWifiDialog: root.openWifiDialog()
                             onOpenVpnDialog: root.openVpnDialog()
+                            onOpenPhoneTab: root.openPhoneTab()
                         }
                     }
                 }
@@ -160,7 +154,6 @@ AbstractQuickPanel {
                                 objectProp: "type"
                             }
                             delegate: AndroidToggleDelegateChooser {
-                                startingIndex: -1
                                 editMode: root.editMode
                                 isUnused: true
                                 baseCellWidth: root.baseCellWidth

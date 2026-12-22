@@ -45,37 +45,12 @@ def notify(title: str, body: str, icon: str = "system-search", app_name: str = "
 # 1. LAUNCHER HISTORY & BROWSER HISTORY (SMART SUGGESTIONS)
 # ============================================================================
 
-def _write_private_json(path: Path, payload: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        os.chmod(path.parent, 0o700)
-    except OSError:
-        pass
-    fd, tmp_path = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.")
-    try:
-        os.chmod(tmp_path, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False)
-        os.replace(tmp_path, path)
-    except Exception:
-        try:
-            os.unlink(tmp_path)
-        except OSError:
-            pass
-        raise
-
-
-def history_enabled() -> bool:
-    return os.environ.get("QS_OMNI_HISTORY", "1") != "0"
-
-
 def record_history(item_type: str, text: str, data: str = "") -> None:
-    if not history_enabled():
-        return
     text = text.strip()
     if not text:
         return
     try:
+        HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
         history = []
         if HISTORY_FILE.exists():
             try:
@@ -103,7 +78,7 @@ def record_history(item_type: str, text: str, data: str = "") -> None:
 
         history.sort(key=lambda x: x.get("ts", 0), reverse=True)
         history = history[:200]
-        _write_private_json(HISTORY_FILE, history)
+        HISTORY_FILE.write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
     except Exception:
         pass
 
@@ -156,9 +131,16 @@ def search_browser_history(query: str, limit: int = 6) -> list[dict]:
 
     for db_path in db_paths:
         try:
-            uri = f"file:{db_path}?immutable=1"
-            conn = sqlite3.connect(uri, uri=True, timeout=2)
+            # The browser keeps places.sqlite in exclusive-lock WAL mode, so a
+            # normal reader gets "database is locked", and immutable=1 skips the
+            # -wal, where recent visits live. unix-none takes no locks; exclusive
+            # mode keeps our wal-index in memory (no -shm); mode=ro writes nothing.
+            # ponytail: lock-free, so a checkpoint mid-query can fail the read; the
+            # except below skips that profile for this keystroke.
+            uri = f"file:{db_path}?mode=ro&vfs=unix-none"
+            conn = sqlite3.connect(uri, uri=True)
             try:
+                conn.execute("PRAGMA locking_mode=EXCLUSIVE")
                 cur = conn.cursor()
                 cur.execute(
                     """
@@ -453,6 +435,7 @@ def search_files(raw_query: str) -> list[dict]:
                     "--color",
                     "never",
                     "-i",
+                    "--",
                     stripped,
                     HOME,
                 ],

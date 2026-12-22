@@ -5,13 +5,8 @@
 # (3d3f/ii-sddm-theme). It is OPT-IN: it does nothing unless INSTALL_SDDM=1,
 # which `./setup install --sddm` and `./setup install-sddm` set for you.
 #
-# Why upstream and not the XephyLon/imi-sddm-theme fork: the fork carried fixes
-# for a shell rename that only ever existed in immaterial-impulse, and a
-# user-owned staging dir that laughdots does not need. Upstream reads
-# ~/.config/illogical-impulse/config.json directly, which is exactly where this
-# shell keeps its config, so the "ii + Matugen" mode works unchanged.
-#
-# This stays a thin hand-off, with ONE addition: upstream's setup.sh clones the
+# Adapt upstream's config detection and settings export for Custard.
+# Upstream's setup.sh clones the
 # theme's default branch with no ref, so pinning only the installer would let
 # the theme content drift. We therefore pre-clone the theme at SDDM_REF into a
 # temp mirror and hand that mirror to the fetched installer through a throwaway
@@ -179,7 +174,7 @@ fi
 (( removed == 0 )) && log_info "nothing to remove"
 
 # ─── which menu answer/prompt ───
-II_CONFIG="$HOME/.config/illogical-impulse/config.json"
+II_CONFIG="$HOME/.config/custard/config.json"
 MATUGEN_CONF="$HOME/.config/matugen/config.toml"
 has_ii=false; has_matugen=false
 [[ -f "$II_CONFIG" ]] && has_ii=true
@@ -219,6 +214,17 @@ if ! grep -q '3d3f/ii-sddm-theme' "$TMP_SETUP"; then
   log_error "The downloaded setup.sh does not look like upstream's installer."
   exit 1
 fi
+# Configure Custard before upstream's first sync. Only greeter settings
+# belong in the world-readable QML, not accounts or AI configuration.
+sed -i 's|/\.config/illogical-impulse/config.json|/.config/custard/config.json|g
+/^[[:space:]]*source_dir=.*\/iiMatugen"/a\
+            sed -i -f "$CUSTARD_SED" "$source_dir/generate_settings.py" || exit 1
+' "$TMP_SETUP"
+export CUSTARD_SED="$TMP_DIR/custard.sed"
+cat > "$CUSTARD_SED" <<'SED'
+s/^PROJECT_NAME = "illogical-impulse"$/PROJECT_NAME = "custard"/
+s/generate_qml_content(config_data)/generate_qml_content({key: config_data[key] for key in ("background", "lock", "time", "panelFamily") if key in config_data})/
+SED
 chmod +x "$TMP_SETUP"
 log_ok "Installer fetched (${SDDM_REF:0:12})"
 

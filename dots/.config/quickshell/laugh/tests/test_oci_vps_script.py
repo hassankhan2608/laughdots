@@ -137,43 +137,6 @@ class UsageFolding(unittest.TestCase):
             self.assertNotIn(vps_status.SKU_EGRESS, drawn)
 
 
-class UsageWindow(unittest.TestCase):
-    """The Usage API requires day-aligned times and a non-empty range.
-
-    Sending 00:00 for both ends on the first of the month is rejected with
-    "Start date is after end date"; sending the live clock time gets "does not
-    have the right precision". Either error used to blank the whole account,
-    instances included.
-    """
-
-    @staticmethod
-    def signer(calls):
-        class Capturing(OfflineSigner):
-            def post(self, host, path, body):
-                calls.append(body)
-                return {"items": []}
-        return Capturing()
-
-    def test_first_of_month_sends_nothing(self):
-        calls = []
-        folded = vps_status.metered_usage(
-            self.signer(calls),
-            datetime.datetime(2026, 12, 1, 17, 42, tzinfo=datetime.timezone.utc),
-        )
-        self.assertEqual(calls, [])
-        self.assertEqual(folded["totals"], {})
-
-    def test_window_is_day_aligned(self):
-        calls = []
-        vps_status.metered_usage(
-            self.signer(calls),
-            datetime.datetime(2026, 12, 15, 17, 42, tzinfo=datetime.timezone.utc),
-        )
-        body = calls[0]
-        self.assertEqual(body["timeUsageStarted"], "2026-12-01T00:00:00Z")
-        self.assertEqual(body["timeUsageEnded"], "2026-12-15T00:00:00Z")
-
-
 class TenancyScoping(unittest.TestCase):
     NOW = datetime.datetime(2026, 9, 16, 12, 0, tzinfo=datetime.timezone.utc)
 

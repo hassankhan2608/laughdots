@@ -50,16 +50,23 @@ Singleton {
         : Appearance.m3colors.m3inverseOnSurface
     readonly property color popupSubtextColor: ColorUtils.transparentize(popupTextColor, 0.35)
 
-    // Edge of the dock popups that faces the dock; popups open away from it.
+    // Edge of the dock popups that faces the dock, along the screen edge the dock
+    // is on; popups open in this direction, away from that edge.
     readonly property int popupAwayEdge: position === "left" ? Edges.Right
         : position === "right" ? Edges.Left
         : Edges.Top
+    // Space between the dock background and its popups (tooltip, preview card).
     readonly property real popupGap: 6
+    // Where popups start, in dock-window coordinates. The dock background sits
+    // one elevation margin inside the window's inner edge (room for its shadow).
+    // Side docks: x of the popup's near edge.
     function popupSideEdge(windowWidth) {
         return position === "left"
             ? windowWidth - Appearance.sizes.elevationMargin + popupGap
             : Appearance.sizes.elevationMargin - popupGap;
     }
+    // Bottom dock: y of the popup's bottom edge. With magnification the icons
+    // grow into the space above the dock, so popups stay above the window.
     readonly property real popupBottomEdge: magnifying ? 0 : Appearance.sizes.elevationMargin - popupGap
 
     readonly property real padding: 5

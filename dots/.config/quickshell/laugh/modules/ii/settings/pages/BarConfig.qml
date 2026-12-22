@@ -25,6 +25,7 @@ ContentPage {
         { id: "resources",         name: Translation.tr("Resources"),            icon: "empty_dashboard" },
         { id: "systemIcons",       name: Translation.tr("System Icons"),         icon: "info" },
         { id: "networkSpeed",      name: Translation.tr("Network Speed"),        icon: "network_check" },
+        { id: "recordIndicator",   name: Translation.tr("Recording"),            icon: "screen_record" },
         { id: "clockWidget",       name: Translation.tr("Clock"),                icon: "schedule" },
         { id: "utilButtons",       name: Translation.tr("Util Buttons"),         icon: "toggle_on" },
         { id: "sysTray",           name: Translation.tr("Tray"),                 icon: "inbox" },
@@ -559,7 +560,7 @@ ContentPage {
                 }
                 ColorSelectionArray {
                     enabled: Config.options.custom.colorizeIcon
-                    opacity: enabled ? 1 : 0.4
+                    opacity: enabled ? 1 : 0.38
                     icon: "palette"
                     text: Translation.tr("Icon color")
                     options: ["onLayer0", "primary", "secondary", "tertiary", "onPrimaryContainer", "onSecondaryContainer", "onTertiaryContainer"]
@@ -826,6 +827,30 @@ ContentPage {
                         onCheckedChanged: { Config.options.bar.resources.alwaysShowSwap = checked }
                     }
                 }
+                ConfigRow {
+                    uniform: true
+                    ConfigSwitch {
+                        buttonIcon: "monitor"
+                        text: Translation.tr("GPU")
+                        checked: Config.options.bar.resources.alwaysShowGpu
+                        onCheckedChanged: { Config.options.bar.resources.alwaysShowGpu = checked }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "thermostat"
+                        text: Translation.tr("GPU Temperature")
+                        checked: Config.options.bar.resources.alwaysShowGpuTemp
+                        onCheckedChanged: { Config.options.bar.resources.alwaysShowGpuTemp = checked }
+                    }
+                }
+                ConfigRow {
+                    uniform: true
+                    ConfigSwitch {
+                        buttonIcon: "memory"
+                        text: Translation.tr("VRAM")
+                        checked: Config.options.bar.resources.alwaysShowVram
+                        onCheckedChanged: { Config.options.bar.resources.alwaysShowVram = checked }
+                    }
+                }
                 ConfigSelectionArray {
                     text: Translation.tr("Style")
                     icon: "style"
@@ -860,18 +885,47 @@ ContentPage {
             icon: "neurology"
             title: Translation.tr("AI Usage")
 
-            GroupedList {
-                ConfigSwitch {
-                    buttonIcon: "terminal"
-                    text: Translation.tr("Claude Code")
-                    checked: Config.options.bar.aiUsage.claudeEnabled
-                    onCheckedChanged: Config.options.bar.aiUsage.claudeEnabled = checked
+            ContentSubsection {
+                title: Translation.tr("Shown in the bar")
+
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "terminal"
+                        text: Translation.tr("Claude Code")
+                        checked: Config.options.bar.aiUsage.claudeEnabled
+                        onCheckedChanged: Config.options.bar.aiUsage.claudeEnabled = checked
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "code"
+                        text: Translation.tr("Codex")
+                        checked: Config.options.bar.aiUsage.codexEnabled
+                        onCheckedChanged: Config.options.bar.aiUsage.codexEnabled = checked
+                    }
                 }
-                ConfigSwitch {
-                    buttonIcon: "code"
-                    text: Translation.tr("Codex")
-                    checked: Config.options.bar.aiUsage.codexEnabled
-                    onCheckedChanged: Config.options.bar.aiUsage.codexEnabled = checked
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Shown in the popup")
+
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "terminal"
+                        text: Translation.tr("Claude")
+                        checked: !Config.options.bar.aiUsage.popupHidden.includes("anthropic")
+                        onCheckedChanged: OmpLimits.setPopupShown("anthropic", checked)
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "code"
+                        text: Translation.tr("Codex")
+                        checked: !Config.options.bar.aiUsage.popupHidden.includes("openai-codex")
+                        onCheckedChanged: OmpLimits.setPopupShown("openai-codex", checked)
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "smart_toy"
+                        text: Translation.tr("Copilot")
+                        checked: !Config.options.bar.aiUsage.popupHidden.includes("github-copilot")
+                        onCheckedChanged: OmpLimits.setPopupShown("github-copilot", checked)
+                    }
                 }
             }
         }

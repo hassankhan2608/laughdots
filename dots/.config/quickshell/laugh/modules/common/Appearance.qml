@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.modules.common.functions
+import "motion_policy.js" as MotionPolicy
 pragma Singleton
 pragma ComponentBehavior: Bound
 
@@ -284,6 +285,11 @@ Singleton {
         readonly property list<real> standard: [0.2, 0, 0, 1, 1, 1]
         readonly property list<real> standardAccel: [0.3, 0, 1, 1, 1, 1]
         readonly property list<real> standardDecel: [0, 0, 0, 1, 1, 1]
+        // ImI's sidebar slide, which was Hyprland's before the shell drew it:
+        // a decel that settles through a 5% overshoot. Kept as its own curve
+        // rather than rounded to a Material one so the panels move exactly as
+        // they did.
+        readonly property list<real> panelSlideDecel: [0.05, 0.9, 0.1, 1.05, 1, 1]
         readonly property real expressiveFastSpatialDuration: 350
         readonly property real expressiveDefaultSpatialDuration: 500
         readonly property real expressiveSlowSpatialDuration: 650
@@ -291,11 +297,29 @@ Singleton {
     }
 
     animation: QtObject {
+        id: motion
+
+        // `reduceMotion` is a SEPARATE declared state, never a value of the
+        // multiplier: the clamp keeps `multiplier` off `reduceMotionFloor` even
+        // for a hand-edited config.json, so an accessibility choice can't be
+        // reached, or lost, by dragging a speed slider one notch too far.
+        readonly property real multiplier: MotionPolicy.clampMultiplier(
+            Config.options?.appearance?.motion?.multiplier ?? MotionPolicy.MULTIPLIER_DEFAULT)
+        readonly property bool reduceMotion: Config.options?.appearance?.motion?.reduceMotion ?? false
+        readonly property int reduceMotionFloor: MotionPolicy.REDUCE_MOTION_DURATION
+
+        function scale(base: int): int {
+            return MotionPolicy.scaleDuration(base, motion.multiplier, motion.reduceMotion);
+        }
+        function scaleVelocity(base: int): int {
+            return MotionPolicy.scaleVelocity(base, motion.multiplier, motion.reduceMotion);
+        }
+
         property QtObject elementMove: QtObject {
-            property int duration: animationCurves.expressiveDefaultSpatialDuration
+            property int duration: motion.scale(animationCurves.expressiveDefaultSpatialDuration)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.expressiveDefaultSpatial
-            property int velocity: 650
+            property int velocity: motion.scaleVelocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     duration: root.animation.elementMove.duration
@@ -306,10 +330,10 @@ Singleton {
         }
 
         property QtObject elementMoveSmall: QtObject {
-            property int duration: animationCurves.expressiveFastSpatialDuration
+            property int duration: motion.scale(animationCurves.expressiveFastSpatialDuration)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.expressiveFastSpatial
-            property int velocity: 650
+            property int velocity: motion.scaleVelocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     duration: root.animation.elementMoveSmall.duration
@@ -320,10 +344,10 @@ Singleton {
         }
 
         property QtObject elementMoveEnter: QtObject {
-            property int duration: 400
+            property int duration: motion.scale(400)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasizedDecel
-            property int velocity: 650
+            property int velocity: motion.scaleVelocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     alwaysRunToEnd: true
@@ -335,10 +359,10 @@ Singleton {
         }
 
         property QtObject elementMoveExit: QtObject {
-            property int duration: 200
+            property int duration: motion.scale(200)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasizedAccel
-            property int velocity: 650
+            property int velocity: motion.scaleVelocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     alwaysRunToEnd: true
@@ -350,10 +374,10 @@ Singleton {
         }
 
         property QtObject elementMoveFast: QtObject {
-            property int duration: animationCurves.expressiveEffectsDuration
+            property int duration: motion.scale(animationCurves.expressiveEffectsDuration)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.expressiveEffects
-            property int velocity: 850
+            property int velocity: motion.scaleVelocity(850)
             property Component colorAnimation: Component { ColorAnimation {
                 duration: root.animation.elementMoveFast.duration
                 easing.type: root.animation.elementMoveFast.type
@@ -368,10 +392,10 @@ Singleton {
         }
 
         property QtObject elementResize: QtObject {
-            property int duration: 300
+            property int duration: motion.scale(300)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasized
-            property int velocity: 650
+            property int velocity: motion.scaleVelocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     alwaysRunToEnd: true
@@ -383,10 +407,10 @@ Singleton {
         }
 
         property QtObject clickBounce: QtObject {
-            property int duration: 400
+            property int duration: motion.scale(400)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.expressiveDefaultSpatial
-            property int velocity: 850
+            property int velocity: motion.scaleVelocity(850)
             property Component numberAnimation: Component { NumberAnimation {
                 alwaysRunToEnd: true
                 duration: root.animation.clickBounce.duration
@@ -396,21 +420,21 @@ Singleton {
         }
         
         property QtObject scroll: QtObject {
-            property int duration: 200
+            property int duration: motion.scale(200)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: root.animationCurves.standardDecel
         }
 
         property QtObject menuDecel: QtObject {
-            property int duration: 350
+            property int duration: motion.scale(350)
             property int type: Easing.OutExpo
         }
 
         property QtObject sidebarSlideEnter: QtObject {
-            property int duration: 300
+            property int duration: motion.scale(400)
             property int type: Easing.BezierSpline
-            property list<real> bezierCurve: animationCurves.standardDecel
-            property int velocity: 650
+            property list<real> bezierCurve: animationCurves.panelSlideDecel
+            property int velocity: motion.scaleVelocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     alwaysRunToEnd: true
@@ -422,10 +446,10 @@ Singleton {
         }
 
         property QtObject sidebarSlideExit: QtObject {
-            property int duration: 250
+            property int duration: motion.scale(400)
             property int type: Easing.BezierSpline
-            property list<real> bezierCurve: animationCurves.standardAccel
-            property int velocity: 650
+            property list<real> bezierCurve: animationCurves.emphasizedAccel
+            property int velocity: motion.scaleVelocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     alwaysRunToEnd: true
@@ -434,6 +458,38 @@ Singleton {
                     easing.bezierCurve: root.animation.sidebarSlideExit.bezierCurve
                 }
             }
+        }
+
+        // One spelling of "these N things arrive in sequence": a step as a
+        // fraction of a catalogued duration, members ranked by VISIBLE
+        // position, and a clamped delay back (see motion_policy.js).
+        readonly property int staggerStep: MotionPolicy.staggerStep(animationCurves.expressiveEffectsDuration)
+        function staggerRanks(included: var): var {
+            return MotionPolicy.staggerRanks(included);
+        }
+        function staggerDelay(rank: int, step: int, leadIn: int): int {
+            return MotionPolicy.staggerDelay(rank, step, leadIn);
+        }
+        // StaggerEntrance's three-channel member arrival. The rise is a
+        // distance on the spacing rhythm, not a duration; the scale START is
+        // derived from it by the policy, floored at the survey's measured
+        // 0.85, so the scale's excursion stays the rise's size at any width.
+        readonly property real entranceRise: 20
+        function entranceScaleFrom(reference: real): real {
+            return MotionPolicy.entranceScaleFrom(motion.entranceRise, reference);
+        }
+
+        // Convergent arrival: a member starts a short reach away on its own
+        // side and settles with a slight overshoot (motion_policy.js's
+        // converge block carries the measured provenance).
+        readonly property real convergeReachX: 20
+        readonly property real convergeReachY: 12
+        readonly property real convergeScaleFrom: 0.92
+        function convergeFrom(normX: real, rankParity: int): var {
+            return MotionPolicy.convergeFrom(normX, rankParity);
+        }
+        function convergeSettle(appear: real): real {
+            return MotionPolicy.convergeSettle(appear);
         }
     }
 

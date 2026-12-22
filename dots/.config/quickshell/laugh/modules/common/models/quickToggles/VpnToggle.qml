@@ -1,18 +1,37 @@
 import QtQuick
-import qs.modules.common
 import qs.services
+import qs.modules.common
 
 QuickToggleModel {
-    name: Translation.tr("VPN")
-    statusText: Vpn.profiles.length === 0
-        ? Translation.tr("No profiles")
-        : Vpn.statusText
-    tooltipText: Vpn.profiles.length === 0
-        ? Translation.tr("VPN | Open to import a configuration")
-        : Translation.tr("%1 | Open to manage VPN connections").arg(Vpn.statusText)
-    icon: Vpn.connected ? "vpn_lock" : "vpn_key"
+    // A saved VPN outranks direct Tailscale: the tile tracks the default route.
+    readonly property string activeProvider: ProtonVpn.connected ? "proton"
+        : CloudflareWarp.connected ? "warp"
+        : Vpn.connected ? "profile"
+        : Tailscale.running ? "tailscale" : ""
 
-    toggled: Vpn.connected
-    mainAction: () => Vpn.togglePreferred()
+    name: Translation.tr("VPN")
+    icon: "vpn_key"
+    statusText: ProtonVpn.transitioning || Vpn.busy || CloudflareWarp.busy || Tailscale.commandPending
+        ? Translation.tr("Working…")
+        : activeProvider === "proton" ? (ProtonVpn.server || Translation.tr("Proton VPN"))
+        : activeProvider === "warp" ? Translation.tr("Cloudflare WARP")
+        : activeProvider === "tailscale" ? (Tailscale.exitNodeActive ? Tailscale.currentExitNodeName : Translation.tr("Tailscale"))
+        : activeProvider === "profile" ? Vpn.activeProfile?.name ?? ""
+        : ProtonVpn.available ? Translation.tr("Proton VPN · off")
+        : Vpn.available ? (Vpn.selectedProfile?.name ?? Translation.tr("Set up"))
+        : Translation.tr("Set up")
+    tooltipText: Translation.tr("VPN | Right-click to manage providers")
+
+    toggled: activeProvider !== ""
+    mainAction: () => {
+        if (activeProvider === "proton") ProtonVpn.disconnect();
+        else if (activeProvider === "warp") CloudflareWarp.disconnect();
+        else if (activeProvider === "profile") Vpn.toggle();
+        else if (activeProvider === "tailscale") Tailscale.toggle();
+        else if (ProtonVpn.available) ProtonVpn.connect();
+        else if (CloudflareWarp.available) CloudflareWarp.toggle();
+        else if (Tailscale.installed) Tailscale.toggle();
+        else Vpn.toggle();
+    }
     hasMenu: true
 }

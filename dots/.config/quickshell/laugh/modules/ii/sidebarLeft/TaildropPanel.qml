@@ -39,6 +39,7 @@ Rectangle {
             text: (parent as RailButton)?.symbol ?? ""
             iconSize: Appearance.font.pixelSize.larger
             horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
             color: Appearance.colors.colOnLayer1
         }
     }
@@ -48,7 +49,7 @@ Rectangle {
         id: collapsedRow
         opacity: root.collapsed ? 1 : 0
         visible: opacity > 0
-        spacing: 15
+        spacing: 14
         Behavior on opacity {
             NumberAnimation {
                 duration: Appearance.animation.elementMove.duration / 2
@@ -68,12 +69,12 @@ Rectangle {
         StyledText {
             Layout.margins: 10
             Layout.leftMargin: 0
-            text: Taildrop.count > 0
-                ? Translation.tr("%1 file(s) waiting").arg(Taildrop.count)
+            text: Taildrop.incomingFileCount > 0
+                ? Translation.tr("%1 file(s) waiting").arg(Taildrop.incomingFileCount)
                 : Translation.tr("No incoming files")
             font.pixelSize: Appearance.font.pixelSize.large
-            font.weight: Taildrop.count > 0 ? Font.Medium : Font.Normal
-            color: Taildrop.count > 0 ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+            font.weight: Taildrop.incomingFileCount > 0 ? Font.Medium : Font.Normal
+            color: Taildrop.incomingFileCount > 0 ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
         }
     }
 
@@ -107,15 +108,21 @@ Rectangle {
             Item { Layout.fillWidth: true }
             CalendarHeaderButton {
                 clip: true
-                buttonText: Taildrop.count > 0
-                    ? Translation.tr("Incoming files (%1)").arg(Taildrop.count)
+                buttonText: Taildrop.incomingFileCount > 0
+                    ? Translation.tr("Incoming files (%1)").arg(Taildrop.incomingFileCount)
                     : Translation.tr("Incoming files")
             }
             Item { Layout.fillWidth: true }
             RailButton {
-                tooltipText: Translation.tr("Open ~/Tailnet")
+                tooltipText: Translation.tr("Open %1").arg(Taildrop.displayDir)
                 symbol: "folder_open"
-                downAction: () => Quickshell.execDetached(["xdg-open", Taildrop.targetDir])
+                // The directory is created on first receive, so it may not
+                // exist yet when someone goes looking for it.
+                downAction: () => Quickshell.execDetached([
+                    "bash", "-c",
+                    "mkdir -p -- \"$1\" && exec xdg-open \"$1\"",
+                    "_", Taildrop.targetDir
+                ])
             }
             RailButton {
                 id: refreshButton
@@ -123,7 +130,7 @@ Rectangle {
                 symbol: "refresh"
                 downAction: () => {
                     refreshSpin.restart()
-                    Taildrop.refresh()
+                    Taildrop.refreshIncoming()
                 }
                 RotationAnimation {
                     id: refreshSpin
@@ -138,13 +145,13 @@ Rectangle {
 
         // busy indicator while receiving
         StyledIndeterminateProgressBar {
-            visible: Taildrop.receiving
+            visible: Taildrop.receivingFiles
             Layout.fillWidth: true
         }
 
         // empty state
         ColumnLayout {
-            visible: Taildrop.count === 0
+            visible: Taildrop.incomingFileCount === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 4
@@ -166,7 +173,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: Translation.tr("Files sent to this device land in %1").arg("~/Tailnet")
+                text: Translation.tr("Files sent to this device land in %1").arg(Taildrop.displayDir)
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtext
                 wrapMode: Text.WordWrap
@@ -176,7 +183,7 @@ Rectangle {
 
         // file list
         StyledListView {
-            visible: Taildrop.count > 0
+            visible: Taildrop.incomingFileCount > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -185,7 +192,7 @@ Rectangle {
 
             model: ScriptModel {
                 objectProp: "Name"
-                values: Taildrop.waitingFiles
+                values: Taildrop.incomingFiles
             }
             delegate: Rectangle {
                 id: fileRow
@@ -225,20 +232,21 @@ Rectangle {
                             elide: Text.ElideMiddle
                         }
                         StyledText {
-                            text: Taildrop.formatSize(fileRow.modelData.Size)
+                            text: Taildrop.formatBytes(fileRow.modelData.Size)
                             font.pixelSize: Appearance.font.pixelSize.smallest
                             color: Appearance.colors.colSubtext
                         }
                     }
                     CalendarHeaderButton {
                         forceCircle: true
-                        enabled: !Taildrop.receiving
+                        enabled: !Taildrop.receivingFiles
                         tooltipText: Translation.tr("Receive %1").arg(fileRow.modelData.Name)
                         downAction: () => Taildrop.receiveFile(fileRow.modelData.Name)
                         contentItem: MaterialSymbol {
                             text: "download"
                             iconSize: Appearance.font.pixelSize.larger
                             horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                             color: Appearance.colors.colPrimary
                         }
                     }
@@ -248,16 +256,16 @@ Rectangle {
 
         // receive all
         DialogButton {
-            visible: Taildrop.count > 0
+            visible: Taildrop.incomingFileCount > 0
             Layout.fillWidth: true
-            enabled: !Taildrop.receiving
+            enabled: !Taildrop.receivingFiles
             colBackground: Appearance.colors.colPrimary
             colBackgroundHover: Appearance.colors.colPrimaryHover
             colRipple: Appearance.colors.colPrimaryActive
             colText: Appearance.colors.colOnPrimary
-            buttonText: Taildrop.receiving
+            buttonText: Taildrop.receivingFiles
                 ? Translation.tr("Receiving...")
-                : Translation.tr("Receive all (%1)").arg(Taildrop.count)
+                : Translation.tr("Receive all (%1)").arg(Taildrop.incomingFileCount)
             onClicked: Taildrop.receiveAll()
         }
     }

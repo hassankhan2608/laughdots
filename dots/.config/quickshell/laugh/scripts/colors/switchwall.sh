@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-QUICKSHELL_CONFIG_NAME="laugh"
+QUICKSHELL_CONFIG_NAME="ii"
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
@@ -8,9 +8,23 @@ CONFIG_DIR="$XDG_CONFIG_HOME/quickshell/$QUICKSHELL_CONFIG_NAME"
 CACHE_DIR="$XDG_CACHE_HOME/quickshell"
 STATE_DIR="$XDG_STATE_HOME/quickshell"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SHELL_CONFIG_FILE="$XDG_CONFIG_HOME/illogical-impulse/config.json"
+SHELL_CONFIG_FILE="$XDG_CONFIG_HOME/custard/config.json"
 MATUGEN_DIR="$XDG_CONFIG_HOME/matugen"
 terminalscheme="$SCRIPT_DIR/terminal/scheme-base.json"
+venv="${CUSTARD_VENV:-${ILLOGICAL_IMPULSE_VIRTUAL_ENV:-$STATE_DIR/.venv}}"
+python_bin="${venv/#\~/$HOME}/bin/python3"
+
+generate_palette() {
+    local output=$1 tmp
+    shift
+    tmp=$(mktemp "$output.XXXXXXXX") || return 1
+    if ! "$python_bin" "$SCRIPT_DIR/generate_colors_material.py" "$@" > "$tmp" ||
+        [[ ! -s "$tmp" ]] || ! mv -f "$tmp" "$output"; then
+        rm -f "$tmp"
+        echo "Palette generation failed; keeping previous colors." >&2
+        return 1
+    fi
+}
 
 # shellcheck source=../lib/config.sh
 source "$SCRIPT_DIR/../lib/config.sh"
@@ -178,12 +192,12 @@ check_and_prompt_upscale() {
                         -c "im.error" \
                         -A "install_upscayl=Install Upscayl (Arch)" \
                         "Install Upscayl?" \
-                        "paru -S upscayl-bin")
+                        "yay -S upscayl-bin")
                     if [[ "$action2" == "install_upscayl" ]]; then
-                        if command -v paru &>/dev/null; then
-                            kitty -1 paru -S upscayl-bin
-                        elif command -v yay &>/dev/null; then
+                        if command -v yay &>/dev/null; then
                             kitty -1 yay -S upscayl-bin
+                        elif command -v paru &>/dev/null; then
+                            kitty -1 paru -S upscayl-bin
                         else
                             kitty -1 sudo pacman -S upscayl-bin
                         fi
@@ -454,17 +468,13 @@ switch() {
         done
     fi
 
-    source "$(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate"
-
     if [[ -n "$colors_lock_flag" ]]; then
         output_scss="$STATE_DIR/user/generated/material_colors_lock.scss"
     else
         output_scss="$STATE_DIR/user/generated/material_colors.scss"
     fi
 
-    python3 "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" \
-        > "$output_scss"
-    deactivate
+    generate_palette "$output_scss" "${generate_colors_material_args[@]}" || return 1
 
     if [[ -z "$colors_lock_flag" ]]; then
         "$SCRIPT_DIR"/applycolor.sh
@@ -521,9 +531,7 @@ main() {
 
     detect_scheme_type_from_image() {
         local img="$1"
-        source "$(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate"
-        "$SCRIPT_DIR"/scheme_for_image.py "$img" 2>/dev/null | tr -d '\n'
-        deactivate
+        "$python_bin" "$SCRIPT_DIR/scheme_for_image.py" "$img" 2>/dev/null | tr -d '\n'
     }
 
     while [[ $# -gt 0 ]]; do

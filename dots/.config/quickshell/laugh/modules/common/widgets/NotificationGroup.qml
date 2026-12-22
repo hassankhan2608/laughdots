@@ -13,7 +13,16 @@ import Quickshell.Services.Notifications
 MouseArea { // Notification group area
     id: root
     property var notificationGroup
-    property var notifications: notificationGroup?.notifications ?? []
+    // The operations this card may perform; the default is the shell's own
+    // notification server.
+    property NotificationController controller: NotificationController {}
+    // The group as last SEEN: on the way out the lookup behind
+    // `notificationGroup` goes empty while the delegate is still sliding
+    // (the list keeps it for the remove transition), and a card that read
+    // the live lookup collapsed to a 24 px stub with no text mid-slide.
+    property var shownGroup: notificationGroup
+    onNotificationGroupChanged: if (root.notificationGroup) root.shownGroup = root.notificationGroup
+    property var notifications: shownGroup?.notifications ?? []
     property int notificationCount: notifications.length
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
@@ -43,10 +52,10 @@ MouseArea { // Notification group area
     onContainsMouseChanged: {
         if (!root.popup) return;
         if (root.containsMouse) root.notifications.forEach(notif => {
-            Notifications.cancelTimeout(notif.notificationId);
+            root.controller.cancelTimeout(notif);
         });
         else root.notifications.forEach(notif => {
-            Notifications.timeoutNotification(notif.notificationId);
+            root.controller.timeout(notif);
         });
     }
 
@@ -64,10 +73,7 @@ MouseArea { // Notification group area
             easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
         }
         onFinished: () => {
-            // One call for the whole group, so the list is rewritten and the file
-            // saved once instead of once per notification.
-            const ids = root.notifications.map((notif) => notif.notificationId);
-            Qt.callLater(() => Notifications.discardNotifications(ids));
+            root.controller.discardAll(root.notifications);
         }
     }
 
@@ -111,6 +117,11 @@ MouseArea { // Notification group area
                 dragManager.resetDrag();
         }
     }
+
+    // The painted card, published so the popup window can scope the
+    // compositor's blur to the cards and leave the gaps - and the shadow
+    // below - alone. See WindowBlurRegion in NotificationPopup.qml.
+    readonly property Item blurItem: background
 
     StyledRectangularShadow {
         target: background
@@ -161,9 +172,9 @@ MouseArea { // Notification group area
             NotificationAppIcon { // Icons
                 Layout.alignment: Qt.AlignTop
                 Layout.fillWidth: false
-                image: root?.multipleNotifications ? "" : notificationGroup?.notifications[0]?.image ?? ""
-                appIcon: root.notificationGroup?.appIcon
-                summary: root.notificationGroup?.notifications[root.notificationCount - 1]?.summary
+                image: root?.multipleNotifications ? "" : shownGroup?.notifications[0]?.image ?? ""
+                appIcon: root.shownGroup?.appIcon
+                summary: root.shownGroup?.notifications[root.notificationCount - 1]?.summary
                 urgency: root.notifications.some(n => n.urgency === NotificationUrgency.Critical.toString()) ? 
                     NotificationUrgency.Critical : NotificationUrgency.Normal
             }
@@ -171,7 +182,7 @@ MouseArea { // Notification group area
             ColumnLayout { // Content
                 Layout.fillWidth: true
                 spacing: expanded ? (root.multipleNotifications ? 
-                    (notificationGroup?.notifications[root.notificationCount - 1].image != "") ? 35 : 
+                    (shownGroup?.notifications[root.notificationCount - 1].image != "") ? 35 : 
                     5 : 0) : 0
                 // spacing: 00
                 Behavior on spacing {
@@ -197,8 +208,8 @@ MouseArea { // Notification group area
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                             text: (topRow.showAppName ?
-                                notificationGroup?.appName :
-                                notificationGroup?.notifications[0]?.summary) || ""
+                                shownGroup?.appName :
+                                shownGroup?.notifications[0]?.summary) || ""
                             font.pixelSize: topRow.showAppName ?
                                 topRow.fontSize :
                                 Appearance.font.pixelSize.small
@@ -211,7 +222,7 @@ MouseArea { // Notification group area
                             // Layout.fillWidth: true
                             Layout.rightMargin: 10
                             horizontalAlignment: Text.AlignLeft
-                            text: NotificationUtils.getFriendlyNotifTimeString(notificationGroup?.time)
+                            text: NotificationUtils.getFriendlyNotifTimeString(shownGroup?.time)
                             font.pixelSize: topRow.fontSize
                             color: Appearance.colors.colSubtext
                         }
@@ -250,6 +261,7 @@ MouseArea { // Notification group area
                         required property int index
                         required property var modelData
                         notificationObject: modelData
+                        controller: root.controller
                         expanded: root.expanded
                         onlyNotification: (root.notificationCount === 1)
                         opacity: (!root.expanded && index == 1 && root.notificationCount > 2) ? 0.5 : 1

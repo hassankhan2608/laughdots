@@ -7,6 +7,7 @@ import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 
 /**
  * Automatically reloads generated material colors.
@@ -80,9 +81,32 @@ Singleton {
             delayedFileRead.start()
         }
         onLoadedChanged: {
-            const fileContent = themeFileView.text()
-            root.applyColors(fileContent)
+            // Swapping filePath (lock/live theme) unloads first; there is nothing to parse then.
+            if (!themeFileView.loaded) return;
+            root.applyColors(themeFileView.text())
         }
         onLoadFailed: root.resetFilePathNextTime();
+    }
+
+    function toggleLightDark() {
+        const currentlyDark = Appearance.m3colors.darkmode;
+        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", currentlyDark ? "light" : "dark", "--noswitch"]);
+    }
+
+    GlobalShortcut {
+        name: "toggleLightDark"
+        description: "Toggles between dark theme and light theme"
+
+        onPressed: {
+            root.toggleLightDark();
+        }
+    }
+
+    IpcHandler {
+        target: "theme"
+
+        function toggleLightDark(): void {
+            root.toggleLightDark();
+        }
     }
 }

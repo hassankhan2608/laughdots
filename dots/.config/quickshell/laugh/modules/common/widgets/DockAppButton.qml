@@ -21,6 +21,14 @@ DockButton {
     enabled: !isSeparator
     implicitWidth: isSeparator ? 1 : naturalWidth
 
+    Connections {
+        target: DesktopEntries
+
+        function onApplicationsChanged() {
+            root.desktopEntry = DesktopEntries.heuristicLookup(appToplevel.appId);
+        }
+    }
+
     Loader {
         active: isSeparator
         anchors {
@@ -30,16 +38,20 @@ DockButton {
         }
         sourceComponent: DockSeparator {}
     }
+
     hoverOwner: appListRoot
     // The first click focuses the most recent window.
     onHoverEntered: root.cycleIndex = appToplevel.toplevels.length - 1
     windows: appToplevel.toplevels
     onClicked: {
         if (!root.focusNextWindow())
-            root.desktopEntry?.execute();
+            root.launch();
     }
 
-    middleClickAction: () => {
+    middleClickAction: () => root.launch()
+
+    function launch() {
+        DockLaunchTracker.markLaunching(appToplevel.appId);
         root.desktopEntry?.execute();
     }
 
@@ -54,15 +66,20 @@ DockButton {
         contextMenu: root.contextMenu
     }
 
-
     contentItem: Loader {
         active: !isSeparator
-        sourceComponent: DockAppIcon {
-            anchors.centerIn: parent
-            iconSource: SystemAppearance.iconPath(AppSearch.guessIcon(appToplevel.appId), "image-missing")
-            iconSize: root.iconSize
-            windowCount: appToplevel.toplevels.length
-            active: root.appIsActive
+        sourceComponent: DockIconMotion {
+            hovered: root.hovered
+            pressed: root.down
+            launching: DockLaunchTracker.isLaunching(root.appToplevel.appId)
+
+            DockAppIcon {
+                anchors.centerIn: parent
+                iconSource: SystemAppearance.iconPath(AppSearch.guessIcon(appToplevel.appId), "image-missing")
+                iconSize: root.iconSize
+                windowCount: appToplevel.toplevels.length
+                active: root.appIsActive
+            }
         }
     }
 }

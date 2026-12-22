@@ -861,7 +861,7 @@ Item {
                                 color: Appearance.colors.colOnLayer2
                             }
                             StyledText {
-                                text: Translation.tr("%1 SKUs").arg(section.tenancy.skus?.length ?? 0)
+                                text: Translation.tr("%1 SKUs").arg(section.tenancy.skus.length)
                                 font.pixelSize: Appearance.font.pixelSize.smallie
                                 color: Appearance.colors.colSubtext
                             }

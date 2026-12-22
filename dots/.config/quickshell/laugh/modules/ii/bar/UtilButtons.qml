@@ -1,4 +1,5 @@
 import qs
+import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
@@ -114,7 +115,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     colBackground: recordingItem.isRecording ? Appearance.colors.colPrimaryContainer : "transparent"
                     buttonRadius: recordingItem.isRecording ? Appearance.rounding.normal : implicitHeight / 2
-                    onClicked: Quickshell.execDetached([Directories.recordScriptPath])
+                    onClicked: recordingItem.isRecording ? ScreenRecord.stopRecord() : Quickshell.execDetached([Directories.recordScriptPath])
 
                     Behavior on colBackground { ColorAnimation { duration: 200 } }
                     Behavior on buttonRadius { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
@@ -155,7 +156,35 @@ Item {
             UtilButton {
                 iconText: Persistent.states.record.enable ? "stop_circle" : "screen_record"
                 forceHovered: Persistent.states.record.enable
-                onClicked: Quickshell.execDetached([Directories.recordScriptPath])
+                onClicked: Persistent.states.record.enable ? ScreenRecord.stopRecord() : Quickshell.execDetached([Directories.recordScriptPath])
+            }
+        }
+
+        // Appears only while the instant-replay buffer is armed; click = save
+        // a clip of the last moments (same as the ALT+F10 hotkey).
+        Loader {
+            active: ScreenRecord.replaying
+            visible: active
+            sourceComponent: isMaterial ? replaySaveM3 : legacyReplaySave
+        }
+
+        Component {
+            id: replaySaveM3
+            UtilButton {
+                iconText: "replay"
+                onClicked: ScreenRecord.saveReplay()
+            }
+        }
+        Component {
+            id: legacyReplaySave
+            CircleUtilButton {
+                onClicked: ScreenRecord.saveReplay()
+                MaterialSymbol {
+                    horizontalAlignment: Qt.AlignHCenter
+                    fill: 1; text: "replay"
+                    iconSize: Appearance.font.pixelSize.large
+                    color: Appearance.colors.colPrimary
+                }
             }
         }
 

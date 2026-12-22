@@ -161,6 +161,10 @@ MouseArea {
     implicitHeight: mainLayout.implicitHeight
     implicitWidth: mainLayout.implicitWidth
 
+    // The blurred body, published for the window's blur region (see
+    // WindowBlurRegion in WallpaperSelector.qml).
+    readonly property alias blurTarget: wallpaperGridBackground
+
     StyledRectangularShadow {
         target: wallpaperGridBackground
     }
@@ -276,7 +280,7 @@ MouseArea {
 
                     Toolbar {
                         anchors.centerIn: parent
-                        visible: root.source !== "blapples" && root.source !== "naive" && root.source !== "laughingman" && root.source !== "wallhaven"
+                        visible: root.source !== "blapples" && root.source !== "naive" && root.source !== "wallhaven"
                         colBackground: Appearance.colors.colLayer1
                         outerShadow: true
                         glass: true
@@ -321,7 +325,7 @@ MouseArea {
                         }
 
                         Loader {
-                            active: root.source !== "local" && root.source !== "blapples" && root.source !== "naive" && root.source !== "laughingman" && root.source !== "wallhaven"
+                            active: root.source !== "local" && root.source !== "blapples" && root.source !== "naive" && root.source !== "wallhaven"
                             visible: active
                             sourceComponent: RowLayout {
                                 spacing: 4
@@ -350,7 +354,7 @@ MouseArea {
                     }
 
                     Loader {
-                        active: root.source === "naive" || root.source === "blapples" || root.source === "laughingman" || root.source === "wallhaven"
+                        active: root.source === "naive" || root.source === "blapples" || root.source === "wallhaven"
                         visible: active
                         anchors.centerIn: parent
                         sourceComponent: CustomColorSelectionArray {
@@ -393,8 +397,7 @@ MouseArea {
                             glass: true
                             implicitWidth: 120
                             model: [
-                                { value: "local",       displayName: Translation.tr("Local") },
-                                { value: "laughingman", displayName: Translation.tr("Laughingman") },
+                                { value: "local",     displayName: Translation.tr("Local") },
                                 { value: "wallhaven", displayName: Translation.tr("Wallhaven") },
                                 { value: "blapples",  displayName: Translation.tr("Blapples") },
                                 { value: "naive",     displayName: Translation.tr("NA-ive") },

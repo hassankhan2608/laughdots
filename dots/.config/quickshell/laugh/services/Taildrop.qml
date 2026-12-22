@@ -1,127 +1,172 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
-import qs.modules.common
-import QtQuick
+
 import Quickshell
 import Quickshell.Io
+import QtQuick
+import qs.modules.common
+import qs.modules.common.functions
 
 /**
- * Taildrop inbox watcher. Lists files waiting in tailscaled's inbox
- * (read-only via the local API) and moves them into ~/Tailnet on demand.
+ * Taildrop inbox and transfers, on top of the `Tailscale` service (which owns
+ * detection, the daemon socket path and the connection state).
+ *
+ * Incoming files are listed and fetched through tailscaled's local API over
+ * its unix socket; sending goes through `tailscale file cp`. Every invocation
+ * is built as an argv array; values are never spliced into a shell string.
  */
 Singleton {
     id: root
 
-    property var waitingFiles: []
-    readonly property int count: waitingFiles.length
-    property bool receiving: false
-    readonly property alias refreshing: listProc.running
-    property int notifiedCount: 0
-    readonly property string targetDir: (Quickshell.env("HOME") || "") + "/Tailnet"
+    property var incomingFiles: []
+    property bool receivingFiles: false
+    property string activeTransferName: ""
+    // Received files land beside every other download, not in a folder of
+    // their own at the top of $HOME.
+    readonly property string targetDir: FileUtils.trimFileProtocol(Directories.downloads) + "/Taildrop"
+    readonly property string displayDir: root.targetDir.replace(Quickshell.env("HOME") ?? "", "~")
 
-    function formatSize(bytes): string {
-        if (!bytes || bytes < 0) return "-"
-        const units = ["B", "KB", "MB", "GB"]
-        let i = 0
-        let v = bytes
-        while (v >= 1024 && i < units.length - 1) {
-            v /= 1024
-            i++
+    readonly property int incomingFileCount: root.incomingFiles.length
+    readonly property bool sendingFile: fileSendProc.running
+
+    function parseIncomingFiles(text: string): var {
+        try {
+            const files = JSON.parse(text || "null")
+            return Array.isArray(files) ? files : []
+        } catch (e) {
+            return []
         }
-        return v.toFixed(i === 0 ? 0 : 1) + " " + units[i]
     }
 
-    function refresh(): void {
-        listProc.running = true
+    function formatBytes(bytes: var): string {
+        if (bytes === undefined || bytes === null || bytes < 0) return "-"
+        if (bytes === 0) return "0 B"
+        const units = ["B", "KB", "MB", "GB", "TB"]
+        let index = 0
+        let value = bytes
+        while (value >= 1024 && index < units.length - 1) {
+            value /= 1024
+            index++
+        }
+        return value.toFixed(index === 0 ? 0 : 1) + " " + units[index]
+    }
+
+    function refreshIncoming(): void {
+        if (!Tailscale.enableService || !Tailscale.installed || incomingFilesProc.running) return
+        incomingFilesProc.running = true
+    }
+
+    function sendFile(path: string, target: string): void {
+        if (!path || !target || !Tailscale.running || fileSendProc.running) return
+        root.activeTransferName = path.split("/").pop()
+        fileSendProc.exec(["tailscale", "file", "cp", path, target + ":"])
+        root.notify(Translation.tr("Taildrop"), Translation.tr("Sending %1...").arg(root.activeTransferName))
     }
 
     function receiveAll(): void {
-        if (root.receiving) return
-        root.receiving = true
-        receiveProc.exec(["bash", "-c",
-            `mkdir -p '${root.targetDir}' && tailscale file get --conflict=rename --verbose '${root.targetDir}'`])
+        if (root.receivingFiles) return
+        root.receivingFiles = true
+        root.activeTransferName = ""
+        receiveAllProc.exec([
+            "bash", "-c",
+            "mkdir -p -- \"$1\" && exec tailscale file get --conflict=rename --verbose \"$1\"",
+            "_", root.targetDir
+        ])
     }
 
     function receiveFile(name: string): void {
-        if (root.receiving) return
-        root.receiving = true
-        singleRecvProc.fileName = name
+        if (!name || root.receivingFiles) return
+        root.receivingFiles = true
+        root.activeTransferName = name
         const url = "http://local-tailscaled.sock/localapi/v0/files/" + encodeURIComponent(name)
-        singleRecvProc.exec(["bash", "-c",
-            `d="${root.targetDir}"; mkdir -p "$d"; n="$1"; out="$d/$n"; ` +
-            `[ -e "$out" ] && out="$d/$(date +%s)-$n"; ` +
-            `curl -sf --unix-socket /var/run/tailscale/tailscaled.sock -o "$out" "${url}" && ` +
-            `curl -sf -X DELETE --unix-socket /var/run/tailscale/tailscaled.sock "${url}"`,
-            "_", name])
+        receiveFileProc.exec([
+            "bash", "-c",
+            "set -e; d=$1; n=${2##*/}; url=$3; sock=$4; [ -n \"$n\" ]; mkdir -p -- \"$d\"; " +
+                "out=\"$d/$n\"; [ ! -e \"$out\" ] || out=\"$d/$(date +%s)-$n\"; " +
+                "curl -fSs --unix-socket \"$sock\" -o \"$out\" \"$url\"; " +
+                "curl -fSs -X DELETE --unix-socket \"$sock\" \"$url\"",
+            "_", root.targetDir, name, url, Tailscale.socketPath
+        ])
+    }
+
+    function notify(summary: string, body: string): void {
+        Quickshell.execDetached(["notify-send", summary, body, "-a", "Shell"])
     }
 
     Process {
-        id: listProc
-        command: ["curl", "-s", "--unix-socket", "/var/run/tailscale/tailscaled.sock",
-            "http://local-tailscaled.sock/localapi/v0/files/"]
+        id: incomingFilesProc
+        command: [
+            "curl", "-fSs",
+            "--unix-socket", Tailscale.socketPath,
+            "http://local-tailscaled.sock/localapi/v0/files/"
+        ]
         stdout: StdioCollector {
-            id: listCollector
-            onStreamFinished: {
-                if (root === null) return
-                let files = []
-                try {
-                    const data = JSON.parse(listCollector.text || "null")
-                    if (Array.isArray(data)) files = data
-                } catch (e) {} // tailscaled down or no access; treat as empty
-                root.waitingFiles = files
-                if (files.length > root.notifiedCount) {
-                    Quickshell.execDetached(["notify-send", Translation.tr("Taildrop"),
-                        Translation.tr("%1 file(s) waiting to be received").arg(files.length),
-                        "-a", "Shell"])
-                }
-                root.notifiedCount = files.length
-            }
-        }
-    }
-
-    Process {
-        id: receiveProc
-        stdout: StdioCollector {
-            id: recvCollector
+            id: incomingFilesOutput
         }
         onExited: (exitCode, exitStatus) => {
-            if (root === null) return
-            root.receiving = false
-            const out = recvCollector.text.trim()
-            const m = out.match(/moved (\d+)\/(\d+) files/)
-            if (exitCode === 0 && m && parseInt(m[1]) > 0) {
-                Quickshell.execDetached(["notify-send", Translation.tr("Taildrop"),
-                    Translation.tr("Received %1 file(s) into %2").arg(m[1]).arg("~/Tailnet"),
-                    "-a", "Shell"])
-            } else if (exitCode !== 0) {
-                Quickshell.execDetached(["notify-send", Translation.tr("Taildrop"),
-                    Translation.tr("Receive failed: %1").arg(out || Translation.tr("unknown error")),
-                    "-a", "Shell"])
-            }
-            root.refresh()
+            root.incomingFiles = exitCode === 0
+                ? root.parseIncomingFiles(incomingFilesOutput.text)
+                : []
         }
     }
 
     Process {
-        id: singleRecvProc
-        property string fileName: ""
+        id: fileSendProc
+        stderr: StdioCollector {
+            id: fileSendError
+        }
         onExited: (exitCode, exitStatus) => {
-            if (root === null) return
-            root.receiving = false
-            Quickshell.execDetached(["notify-send", Translation.tr("Taildrop"),
+            root.notify(
+                exitCode === 0 ? Translation.tr("File sent") : Translation.tr("File send failed"),
+                exitCode === 0 ? root.activeTransferName : (fileSendError.text.trim() || root.activeTransferName)
+            )
+        }
+    }
+
+    Process {
+        id: receiveAllProc
+        stdout: StdioCollector {
+            id: receiveAllOutput
+        }
+        stderr: StdioCollector {
+            id: receiveAllError
+        }
+        onExited: (exitCode, exitStatus) => {
+            root.receivingFiles = false
+            const output = (receiveAllOutput.text + "\n" + receiveAllError.text).trim()
+            root.notify(
+                exitCode === 0 ? Translation.tr("Taildrop") : Translation.tr("Taildrop receive failed"),
+                output || (exitCode === 0
+                    ? Translation.tr("Files received into %1").arg(root.displayDir)
+                    : Translation.tr("Unknown error"))
+            )
+            root.refreshIncoming()
+        }
+    }
+
+    Process {
+        id: receiveFileProc
+        stderr: StdioCollector {
+            id: receiveFileError
+        }
+        onExited: (exitCode, exitStatus) => {
+            root.receivingFiles = false
+            root.notify(
+                exitCode === 0 ? Translation.tr("Taildrop") : Translation.tr("Taildrop receive failed"),
                 exitCode === 0
-                    ? Translation.tr("Received %1 into %2").arg(singleRecvProc.fileName).arg("~/Tailnet")
-                    : Translation.tr("Failed to receive %1").arg(singleRecvProc.fileName),
-                "-a", "Shell"])
-            root.refresh()
+                    ? Translation.tr("Received %1 into %2").arg(root.activeTransferName).arg(root.displayDir)
+                    : (receiveFileError.text.trim() || Translation.tr("Failed to receive %1").arg(root.activeTransferName))
+            )
+            root.refreshIncoming()
         }
     }
 
+    // Starts (and fires at once) when Tailscale detection flips `installed`.
     Timer {
         interval: 30000
+        running: Tailscale.enableService && Tailscale.installed
         repeat: true
-        running: true
         triggeredOnStart: true
-        onTriggered: root.refresh()
+        onTriggered: root.refreshIncoming()
     }
 }

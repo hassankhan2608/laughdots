@@ -4,56 +4,53 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 
 /**
  * Tailscale (tailnet) panel: connection toggle, exit node picker and device list.
+ *
+ * The UI is the left sidebar's own; every piece of tailnet state behind it comes
+ * from the `Tailscale` singleton, which already owns the status polling, parsing
+ * and privilege escalation for the right sidebar's quick toggle. The properties
+ * below are the panel's view of that service - not a second copy of it.
  */
 Item {
     id: root
     property real padding: 8
 
     // ---------- state ----------
-    // Device data lives in a map keyed by stable node ID; the list model only
-    // holds IDs so delegates update in place instead of being recreated.
-    property var deviceMap: ({})
-    property var deviceIds: []
-    property int deviceCount: 0
-    property string lastIdsJson: ""
-    property bool statusReady: false
-    property bool isConnected: false
-    property string backendState: ""
-    property int onlineCount: 0
-    property string currentExitNode: ""
-    property var exitNodeOptions: []
-    property string lastExitNodesJson: ""
-    property bool needsOperator: false
-    property bool actionPending: false
+    // Devices arrive keyed by stable node ID so delegates update in place
+    // instead of being recreated on every poll.
+    readonly property var deviceMap: {
+        const map = {}
+        for (const device of Tailscale.devices)
+            map[device.id] = device
+        return map
+    }
+    readonly property var deviceIds: Tailscale.devices.map(device => device.id)
+    readonly property int deviceCount: Tailscale.deviceCount
+    readonly property bool statusReady: Tailscale.available
+    readonly property bool isConnected: Tailscale.running
+    readonly property string backendState: Tailscale.backendState
+    readonly property int onlineCount: Tailscale.onlineCount
+    readonly property string currentExitNode: Tailscale.currentExitNodeName
+    readonly property var exitNodeOptions: Tailscale.exitNodes
+    readonly property bool actionPending: Tailscale.commandPending
+    readonly property int keyExpiryDays: Tailscale.keyExpiryDays
     property var pingResults: ({}) // nodeId -> latency text
-    property int keyExpiryDays: -1
-    property bool prevRunning: false // previous backend state, for change notifications
-
-    readonly property string operatorCommand: "sudo tailscale set --operator=" + (Quickshell.env("USER") || "$USER")
+    property string pendingSendTarget: ""
 
     // ---------- actions ----------
     function refreshStatus(): void {
-        fetchStatusProc.exec(["tailscale", "status", "--json"])
+        Tailscale.refresh()
     }
 
-    function connectTailscale(): void {
-        root.actionPending = true
-        connectProc.running = true
-    }
-
-    function disconnectTailscale(): void {
-        root.actionPending = true
-        disconnectProc.running = true
-    }
-
-    function setExitNode(host: string): void {
-        exitNodeProc.exec(["tailscale", "set", "--exit-node=" + host])
+    function setExitNode(ip: string): void {
+        if (ip.length > 0) Tailscale.setExitNode(ip)
+        else Tailscale.clearExitNode()
     }
 
     function copyIP(ip: string): void {
@@ -61,21 +58,21 @@ Item {
     }
 
     function pingDevice(nodeId: string, target: string): void {
+        if (target.length === 0 || pingProc.running) return
         root.setPingResult(nodeId, Translation.tr("Pinging..."))
         pingProc.nodeId = nodeId
         pingProc.exec(["tailscale", "ping", "-c", "1", target])
     }
 
     function setPingResult(nodeId: string, result: string): void {
-        const upd = {}
-        upd[nodeId] = result
-        root.pingResults = Object.assign({}, root.pingResults, upd)
+        const update = {}
+        update[nodeId] = result
+        root.pingResults = Object.assign({}, root.pingResults, update)
     }
 
     function sendFile(target: string): void {
-        filePickProc.target = target
-        filePickProc.exec(["kdialog", "--getopenfilename", Quickshell.env("HOME") || "/",
-            "--title", Translation.tr("Send file via Taildrop")])
+        root.pendingSendTarget = target
+        sendFileDialog.open()
     }
 
     // Interactive by design: the login name differs per host, so it is asked for
@@ -94,14 +91,28 @@ read -r -e -i "\${saved:-$USER}" -p "[$host] SSH user: " user
 awk -v h="$host" '$1 != h' "$state_file" > "$state_file.tmp"
 printf '%s %s\\n' "$host" "$user" >> "$state_file.tmp"
 mv -- "$state_file.tmp" "$state_file"
-# Hand the remote a copy of this terminal's terminfo before the session starts:
-# a command run over ssh gets no TTY, so sshd sets no TERM there at all.
+# This emulator's TERM means nothing to a host whose terminfo database has never
+# heard of it, and curses programs there abort outright (clear, top, tmux). Hand
+# the remote its own copy before the session starts. The name is passed in the
+# command rather than read from the remote's environment: a command run over ssh
+# gets no TTY, so sshd sets no TERM there at all.
 term=\${TERM:-}
 if [ -n "$term" ] && infocmp -x "$term" >/dev/null 2>&1; then
     infocmp -x "$term" 2>/dev/null \\
         | ssh "$user@$host" "infocmp '$term' >/dev/null 2>&1 || tic -x -" >/dev/null 2>&1
 fi
-ssh "$user@$host"
+# TERM travels automatically - it rides the pty-request message, not env
+# forwarding. COLORTERM is an ordinary env var, which ssh only carries over
+# if the client's SendEnv and the remote sshd's AcceptEnv both name it, and
+# a Tailscale peer is rarely one you administer. Truecolor-aware tools that
+# gate on COLORTERM rather than the terminfo Tc/RGB flags stay stuck at 256
+# colors without this, even though the terminfo copy above is already correct.
+colorterm=\${COLORTERM:-}
+if [ -n "$colorterm" ]; then
+    ssh -t "$user@$host" "export COLORTERM=$(printf '%q' "$colorterm"); exec \\"\\\$SHELL\\" -l"
+else
+    ssh "$user@$host"
+fi
 status=$?
 if (( status != 0 )); then
     printf '\\n-- ssh failed, press any key to close --'
@@ -116,53 +127,38 @@ fi`
         ])
     }
 
-    function notify(summary: string, body: string): void {
-        Quickshell.execDetached(["notify-send", summary, body, "-a", "Shell"])
-    }
-
     // ---------- helpers ----------
     function formatBytes(bytes): string {
-        if (bytes === undefined || bytes === null || bytes < 0) return "-"
-        if (bytes === 0) return "0 B"
-        const units = ["B", "KB", "MB", "GB", "TB"]
-        let i = 0
-        let val = bytes
-        while (val >= 1024 && i < units.length - 1) {
-            val /= 1024
-            i++
-        }
-        return val.toFixed(i === 0 ? 0 : 1) + " " + units[i]
+        return Taildrop.formatBytes(bytes)
     }
 
     function osIcon(os): string {
-        switch (os) {
+        switch ((os ?? "").toLowerCase()) {
             case "linux":   return "computer"
             case "windows": return "desktop_windows"
-            case "macOS":   return "laptop_mac"
+            case "macos":   return "laptop_mac"
             case "android": return "smartphone"
-            case "iOS":
             case "ios":     return "phone_iphone"
-            case "tvOS":    return "tv"
+            case "tvos":    return "tv"
             default:        return "device_unknown"
         }
     }
 
     function osName(os): string {
-        switch (os) {
+        switch ((os ?? "").toLowerCase()) {
             case "linux":   return "Linux"
             case "windows": return "Windows"
-            case "macOS":   return "macOS"
+            case "macos":   return "macOS"
             case "android": return "Android"
-            case "iOS":
             case "ios":     return "iOS"
-            case "tvOS":    return "tvOS"
+            case "tvos":    return "tvOS"
             default:        return os || Translation.tr("Unknown")
         }
     }
 
     function timeAgo(iso): string {
         if (!iso || iso.startsWith("0001")) return ""
-        const t = new Date(iso).getTime()
+        const t = Date.parse(iso)
         if (isNaN(t)) return ""
         const mins = Math.floor((Date.now() - t) / 60000)
         if (mins < 1) return Translation.tr("just now")
@@ -172,189 +168,33 @@ fi`
         return Translation.tr("%1 d ago").arg(Math.floor(hrs / 24))
     }
 
-    function cleanDnsName(dnsName): string {
-        return (dnsName || "").replace(/\.$/, "")
-    }
-
-    function shortName(dnsName, fallback): string {
-        const clean = cleanDnsName(dnsName)
-        if (clean.length > 0) return clean.split(".")[0]
-        return fallback || "unknown"
-    }
-
     function deviceTarget(device): string {
         if (!device) return ""
-        if (device.tailscaleIPs?.length > 0) return device.tailscaleIPs[0]
-        if (device.dnsName?.length > 0) return cleanDnsName(device.dnsName)
-        return device.hostName || ""
+        return device.ip || device.dnsName || device.hostName || ""
     }
 
-    function parseDevice(node, isSelf: bool): var {
-        return {
-            nodeId: node.ID,
-            isSelf: isSelf,
-            hostName: node.HostName,
-            displayName: shortName(node.DNSName, node.HostName),
-            dnsName: cleanDnsName(node.DNSName),
-            tailscaleIPs: node.TailscaleIPs || [],
-            online: node.Online === true,
-            os: node.OS || "",
-            isExitNode: node.ExitNode === true,
-            relay: isSelf ? "" : (node.Relay || ""),
-            curAddr: isSelf ? "" : (node.CurAddr || ""),
-            lastSeen: isSelf ? "" : (node.LastSeen || ""),
-            rxBytes: node.RxBytes ?? 0,
-            txBytes: node.TxBytes ?? 0
+    Component.onCompleted: Tailscale.refresh()
+
+    FileDialog {
+        id: sendFileDialog
+        title: Translation.tr("Send file via Taildrop")
+        currentFolder: Directories.home
+        nameFilters: [Translation.tr("All files (*)")]
+        onAccepted: {
+            const path = FileUtils.trimFileProtocol(selectedFile.toString())
+            if (path.length === 0) return
+            Taildrop.sendFile(path, root.pendingSendTarget)
         }
-    }
-
-    function checkOperatorError(text): void {
-        if (text && text.includes("Access denied")) {
-            root.needsOperator = true
-        }
-    }
-
-    // ---------- processes ----------
-    Process {
-        id: fetchStatusProc
-        command: ["tailscale", "status", "--json"]
-        stdout: StdioCollector {
-            id: statusCollector
-            onStreamFinished: {
-                if (root === null) return // torn down mid-fetch (hot reload)
-                try {
-                    const raw = statusCollector.text
-                    if (!raw || raw.length === 0) {
-                        root.statusReady = true
-                        root.isConnected = false
-                        root.deviceMap = {}
-                        root.deviceIds = []
-                        root.deviceCount = 0
-                        root.lastIdsJson = ""
-                        return
-                    }
-                    const data = JSON.parse(raw)
-                    root.backendState = data.BackendState || ""
-                    root.isConnected = data.BackendState === "Running"
-
-                    root.keyExpiryDays = -1
-                    if (data.Self?.KeyExpiry) {
-                        const expiry = new Date(data.Self.KeyExpiry).getTime()
-                        if (!isNaN(expiry))
-                            root.keyExpiryDays = Math.floor((expiry - Date.now()) / 86400000)
-                    }
-
-                    const list = []
-                    if (data.Self) list.push(root.parseDevice(data.Self, true))
-
-                    const exitNodes = []
-                    root.currentExitNode = ""
-                    for (const key in (data.Peer || {})) {
-                        const p = data.Peer[key]
-                        if (data.Self && p.ID === data.Self.ID) continue
-                        list.push(root.parseDevice(p, false))
-
-                        if (p.ExitNode === true) {
-                            root.currentExitNode = root.shortName(p.DNSName, p.HostName)
-                        }
-                        if (p.ExitNodeOption === true) {
-                            exitNodes.push({
-                                name: root.shortName(p.DNSName, p.HostName),
-                                online: p.Online === true
-                            })
-                        }
-                    }
-
-                    exitNodes.sort((a, b) => {
-                        if (a.online !== b.online) return a.online ? -1 : 1
-                        return a.name.localeCompare(b.name)
-                    })
-                    const enJson = JSON.stringify(exitNodes)
-                    if (enJson !== root.lastExitNodesJson) {
-                        root.lastExitNodesJson = enJson
-                        root.exitNodeOptions = exitNodes
-                    }
-
-                    // Online first, self before peers, then alphabetical
-                    list.sort((a, b) => {
-                        if (a.online !== b.online) return a.online ? -1 : 1
-                        if (a.isSelf !== b.isSelf) return a.isSelf ? -1 : 1
-                        return a.displayName.localeCompare(b.displayName)
-                    })
-
-                    root.onlineCount = list.filter(d => d.online).length
-                    root.deviceCount = list.length
-
-                    // Notify when a peer's reachability changes (skip first load and
-                    // reconnects, where every peer would flip at once)
-                    if (root.prevRunning && root.isConnected) {
-                        for (const d of list) {
-                            const prev = root.deviceMap[d.nodeId]
-                            if (prev && !d.isSelf && prev.online !== d.online) {
-                                root.notify(d.displayName, d.online
-                                    ? Translation.tr("came online")
-                                    : Translation.tr("went offline"))
-                            }
-                        }
-                    }
-                    root.prevRunning = root.isConnected
-
-                    // Refresh data in place; only touch the ID list when membership
-                    // or order changes, so existing cards survive refreshes.
-                    const map = {}
-                    for (const d of list) map[d.nodeId] = d
-                    root.deviceMap = map
-                    const idsJson = JSON.stringify(list.map(d => d.nodeId))
-                    if (idsJson !== root.lastIdsJson) {
-                        root.lastIdsJson = idsJson
-                        root.deviceIds = list.map(d => d.nodeId)
-                    }
-                    root.statusReady = true
-                } catch (e) {
-                    root.statusReady = true
-                    root.isConnected = false
-                    root.prevRunning = false
-                    console.error("[Tailnet] Failed to parse status:", e)
-                }
-                root.actionPending = false
-                connectSwitch.checked = root.isConnected
-            }
-        }
-    }
-
-    Process {
-        id: connectProc
-        command: ["tailscale", "up"]
-        stderr: StdioCollector {
-            onStreamFinished: root.checkOperatorError(this.text)
-        }
-        onExited: root?.refreshStatus()
-    }
-
-    Process {
-        id: disconnectProc
-        command: ["tailscale", "down"]
-        stderr: StdioCollector {
-            onStreamFinished: root.checkOperatorError(this.text)
-        }
-        onExited: root?.refreshStatus()
-    }
-
-    Process {
-        id: exitNodeProc
-        stderr: StdioCollector {
-            onStreamFinished: root.checkOperatorError(this.text)
-        }
-        onExited: root?.refreshStatus()
     }
 
     Process {
         id: pingProc
         property string nodeId: ""
+        environment: ({ LANG: "C", LC_ALL: "C" })
         stdout: StdioCollector {
             id: pingCollector
             onStreamFinished: {
-                if (root === null || pingProc.nodeId === "") return
+                if (pingProc.nodeId === "") return
                 const m = pingCollector.text.match(/via (\S+) in ([\d.]+)ms/)
                 let result = Translation.tr("No response")
                 if (m) {
@@ -366,45 +206,6 @@ fi`
                 root.setPingResult(pingProc.nodeId, result)
             }
         }
-    }
-
-    Process {
-        id: filePickProc
-        property string target: ""
-        stdout: StdioCollector {
-            id: filePickCollector
-            onStreamFinished: {
-                if (root === null) return
-                const path = filePickCollector.text.trim()
-                if (path.length === 0) return // cancelled
-                fileSendProc.fileName = path.split("/").pop()
-                fileSendProc.exec(["tailscale", "file", "cp", path, filePickProc.target + ":"])
-                root.notify(Translation.tr("Taildrop"), Translation.tr("Sending %1...").arg(fileSendProc.fileName))
-            }
-        }
-    }
-
-    Process {
-        id: fileSendProc
-        property string fileName: ""
-        stderr: StdioCollector {
-            onStreamFinished: {
-                if (root) root.checkOperatorError(this.text)
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            if (root === null) return
-            root.notify(exitCode === 0 ? Translation.tr("File sent") : Translation.tr("File send failed"),
-                fileSendProc.fileName)
-        }
-    }
-
-    Timer {
-        interval: 15000
-        repeat: true
-        running: true
-        triggeredOnStart: true
-        onTriggered: root?.refreshStatus()
     }
 
     // ============= UI =============
@@ -443,18 +244,23 @@ fi`
                         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                     }
 
-                    MaterialSymbol {
+                    CustomIcon {
                         anchors.centerIn: parent
-                        text: "hub"
-                        fill: root.isConnected ? 1 : 0
-                        iconSize: Appearance.font.pixelSize.larger
+                        width: 22
+                        height: 22
+                        source: "tailscale-symbolic.svg"
+                        colorize: true
                         color: root.isConnected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
+
+                        Behavior on color {
+                            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+                        }
                     }
                 }
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 1
+                    spacing: 2
 
                     StyledText {
                         Layout.fillWidth: true
@@ -496,31 +302,13 @@ fi`
 
                 StyledSwitch {
                     id: connectSwitch
-                    enabled: root.statusReady && !root.actionPending
-                    onToggled: {
-                        if (checked) root.connectTailscale()
-                        else root.disconnectTailscale()
-                    }
+                    enabled: Tailscale.installed && !root.actionPending
+                    checked: root.isConnected
+                    // `checked` follows the daemon, so the switch must not move
+                    // its own state - that write would destroy the binding.
+                    checkable: false
+                    onClicked: Tailscale.toggle()
                 }
-            }
-        }
-
-        // ---- operator permission notice ----
-        NoticeBox {
-            Layout.fillWidth: true
-            visible: root.needsOperator
-            materialIcon: "warning"
-            text: Translation.tr("Tailscale needs operator permission to be controlled from here. Run this once in a terminal:") + "\n" + root.operatorCommand
-
-            DialogButton {
-                buttonText: Translation.tr("Copy command")
-                colText: Appearance.colors.colOnPrimaryContainer
-                onClicked: Quickshell.clipboardText = root.operatorCommand
-            }
-            DialogButton {
-                buttonText: Translation.tr("Dismiss")
-                colText: Appearance.colors.colOnPrimaryContainer
-                onClicked: root.needsOperator = false
             }
         }
 
@@ -560,7 +348,7 @@ fi`
 
                 Flow {
                     Layout.fillWidth: true
-                    spacing: 5
+                    spacing: 4
 
                     ExitNodePill {
                         label: Translation.tr("None")
@@ -575,7 +363,7 @@ fi`
                             label: modelData.name
                             online: modelData.online
                             selected: modelData.name === root.currentExitNode
-                            onClicked: root.setExitNode(modelData.name)
+                            onClicked: root.setExitNode(modelData.ip)
                         }
                     }
                 }
@@ -603,6 +391,7 @@ fi`
                 contentItem: MaterialSymbol {
                     anchors.centerIn: parent
                     horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                     text: "refresh"
                     iconSize: Appearance.font.pixelSize.large
                     color: Appearance.colors.colSubtext
@@ -618,7 +407,7 @@ fi`
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            spacing: 5
+            spacing: 4
             animateAppearance: false
 
             model: ScriptModel {
@@ -657,6 +446,7 @@ fi`
         colRipple: Appearance.colors.colLayer4Active
         contentItem: MaterialSymbol {
             horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
             text: actionBtn.symbol
             iconSize: Appearance.font.pixelSize.larger
             color: Appearance.m3colors.m3onSurface
@@ -681,7 +471,7 @@ fi`
         pointingHandCursor: enabled
         buttonRadius: Appearance.rounding.full
         horizontalPadding: 12
-        verticalPadding: 5
+        verticalPadding: 4
         implicitWidth: pillRow.implicitWidth + horizontalPadding * 2
         implicitHeight: pillRow.implicitHeight + verticalPadding * 2
 
@@ -728,7 +518,7 @@ fi`
                 return ago ? Translation.tr("Offline · seen %1").arg(ago) : Translation.tr("Offline")
             }
             if (card.device.isSelf) return Translation.tr("This device")
-            if (card.device.curAddr) return Translation.tr("Direct")
+            if (card.device.currentAddress) return Translation.tr("Direct")
             if (card.device.relay) return Translation.tr("Relay (%1)").arg(card.device.relay)
             return Translation.tr("Connected")
         }
@@ -736,8 +526,8 @@ fi`
         onExpandedChanged: {
             // Auto-ping once when a peer card is opened
             if (expanded && card.online && !card.device.isSelf
-                && !(root.pingResults[card.device.nodeId] ?? ""))
-                root.pingDevice(card.device.nodeId, card.target)
+                && !(root.pingResults[card.device.id] ?? ""))
+                root.pingDevice(card.device.id, card.target)
         }
 
         horizontalPadding: 12
@@ -796,14 +586,14 @@ fi`
                         Layout.fillWidth: true
                         spacing: 6
                         StyledText {
-                            text: card.device.displayName || card.device.hostName || ""
+                            text: card.device.name || card.device.hostName || ""
                             font.pixelSize: Appearance.font.pixelSize.normal
                             font.weight: card.device.isSelf ? Font.DemiBold : Font.Normal
                             color: card.online ? Appearance.colors.colOnLayer2 : Appearance.colors.colSubtext
                             elide: Text.ElideRight
                         }
                         MaterialSymbol {
-                            visible: card.device.isExitNode === true
+                            visible: card.device.exitNodeOption === true
                             text: "alt_route"
                             iconSize: Appearance.font.pixelSize.small
                             color: Appearance.m3colors.m3tertiary
@@ -815,7 +605,7 @@ fi`
                         text: {
                             const parts = []
                             if (card.device.os) parts.push(root.osName(card.device.os))
-                            if (card.device.tailscaleIPs?.length > 0) parts.push(card.device.tailscaleIPs[0])
+                            if (card.device.ips?.length > 0) parts.push(card.device.ips[0])
                             parts.push(card.connectionText)
                             return parts.join(" • ")
                         }
@@ -867,8 +657,8 @@ fi`
                 RowLayout {
                     spacing: 12
                     StyledText {
-                        visible: (root.pingResults[card.device.nodeId] ?? "").length > 0
-                        text: Translation.tr("Ping: %1").arg(root.pingResults[card.device.nodeId] ?? "")
+                        visible: (root.pingResults[card.device.id] ?? "").length > 0
+                        text: Translation.tr("Ping: %1").arg(root.pingResults[card.device.id] ?? "")
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colSubtext
                     }
@@ -887,11 +677,11 @@ fi`
 
                     DeviceActionButton {
                         id: copyIpButton
-                        visible: card.device.tailscaleIPs?.length > 0
+                        visible: card.device.ips?.length > 0
                         symbol: "content_copy"
                         tooltipText: Translation.tr("Copy IP")
                         onClicked: {
-                            root.copyIP(card.device.tailscaleIPs[0])
+                            root.copyIP(card.device.ips[0])
                             copyIpButton.symbol = "inventory"
                             copyIpResetTimer.restart()
                         }
@@ -906,7 +696,7 @@ fi`
                         visible: card.online && !card.device.isSelf
                         symbol: "network_check"
                         tooltipText: Translation.tr("Ping")
-                        onClicked: root.pingDevice(card.device.nodeId, card.target)
+                        onClicked: root.pingDevice(card.device.id, card.target)
                     }
                     DeviceActionButton {
                         visible: card.online && !card.device.isSelf && card.device.os === "linux"

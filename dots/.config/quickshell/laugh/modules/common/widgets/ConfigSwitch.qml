@@ -7,6 +7,7 @@ import QtQuick.Controls
 RippleButton {
     id: root
     property string buttonIcon
+    property string infoText: ""
     property alias iconSize: iconWidget.iconSize
     colBackgroundHover: "transparent"
 
@@ -22,7 +23,7 @@ RippleButton {
         OptionalMaterialSymbol {
             id: iconWidget
             icon: root.buttonIcon
-            opacity: root.enabled ? 1 : 0.4
+            opacity: root.enabled ? 1 : 0.38
             iconSize: Appearance.font.pixelSize.larger
         }
         StyledText {
@@ -31,7 +32,10 @@ RippleButton {
             text: root.text
             font: root.font
             color: Appearance.colors.colOnSecondaryContainer
-            opacity: root.enabled ? 1 : 0.4
+            opacity: root.enabled ? 1 : 0.38
+        }
+        InfoTooltipIcon {
+            tooltipText: root.infoText
         }
         StyledSwitch {
             id: switchWidget
@@ -39,6 +43,7 @@ RippleButton {
             Layout.fillWidth: false
             checked: root.checked
             onClicked: root.clicked()
+            opacity: root.enabled ? 1 : 0.38
         }
     }
 }

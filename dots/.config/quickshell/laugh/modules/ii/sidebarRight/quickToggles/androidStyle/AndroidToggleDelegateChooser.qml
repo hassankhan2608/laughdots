@@ -13,7 +13,6 @@ DelegateChooser {
     required property real baseCellWidth
     required property real baseCellHeight
     required property real spacing
-    required property int startingIndex
     property var dropIndicatorRef: null 
     property bool isUnused: false
     property var gridRef: null 
@@ -23,13 +22,13 @@ DelegateChooser {
     signal openNightLightDialog()
     signal openWifiDialog()
     signal openVpnDialog()
+    signal openPhoneTab()
 
     role: "type"
 
     DelegateChoice { roleValue: "antiFlashbang"; AndroidAntiFlashbangToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -46,7 +45,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "audio"; AndroidAudioToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -63,7 +61,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "bluetooth"; AndroidBluetoothToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -77,26 +74,10 @@ DelegateChooser {
         onOpenMenu: root.openBluetoothDialog()
     } }
 
-    DelegateChoice { roleValue: "cloudflareWarp"; AndroidCloudflareWarpToggle {
-        required property int index
-        required property var modelData
-        buttonIndex: root.startingIndex + index
-        buttonData: modelData
-        editMode: root.editMode
-        gridRef: root.gridRef
-        expandedSize: modelData.size > 1
-        baseCellWidth: root.baseCellWidth
-        baseCellHeight: root.baseCellHeight
-        cellSpacing: root.spacing
-        cellSize: modelData.size
-        dropIndicatorRef: root.dropIndicatorRef
-        isUnused: root.isUnused
-    } }
 
     DelegateChoice { roleValue: "colorPicker"; AndroidColorPickerToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -112,7 +93,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "darkMode"; AndroidDarkModeToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -128,7 +108,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "easyEffects"; AndroidEasyEffectsToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -144,7 +123,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "gameMode"; AndroidGameModeToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -160,7 +138,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "idleInhibitor"; AndroidIdleInhibitorToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -176,7 +153,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "mic"; AndroidMicToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -193,7 +169,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "musicRecognition"; AndroidMusicRecognition {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -209,7 +184,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "network"; AndroidNetworkToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -226,7 +200,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "nightLight"; AndroidNightLightToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -243,7 +216,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "notifications"; AndroidNotificationToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -259,7 +231,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "onScreenKeyboard"; AndroidOnScreenKeyboardToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -275,7 +246,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "powerProfile"; AndroidPowerProfileToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -291,7 +261,6 @@ DelegateChooser {
     DelegateChoice { roleValue: "vpn"; AndroidVpnToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef
@@ -305,10 +274,42 @@ DelegateChooser {
         onOpenMenu: root.openVpnDialog()
     } }
 
+
+
+    DelegateChoice { roleValue: "keycast"; AndroidKeycastToggle {
+        required property int index
+        required property var modelData
+        buttonData: modelData
+        editMode: root.editMode
+        gridRef: root.gridRef
+        expandedSize: modelData.size > 1
+        baseCellWidth: root.baseCellWidth
+        baseCellHeight: root.baseCellHeight
+        cellSpacing: root.spacing
+        cellSize: modelData.size
+        dropIndicatorRef: root.dropIndicatorRef
+        isUnused: root.isUnused
+    } }
+
+    DelegateChoice { roleValue: "phoneConnect"; AndroidPhoneConnectToggle {
+        required property int index
+        required property var modelData
+        buttonData: modelData
+        editMode: root.editMode
+        gridRef: root.gridRef
+        expandedSize: modelData.size > 1
+        baseCellWidth: root.baseCellWidth
+        baseCellHeight: root.baseCellHeight
+        cellSpacing: root.spacing
+        cellSize: modelData.size
+        dropIndicatorRef: root.dropIndicatorRef
+        isUnused: root.isUnused
+        onOpenMenu: root.openPhoneTab()
+    } }
+
     DelegateChoice { roleValue: "screenSnip"; AndroidScreenSnipToggle {
         required property int index
         required property var modelData
-        buttonIndex: root.startingIndex + index
         buttonData: modelData
         editMode: root.editMode
         gridRef: root.gridRef

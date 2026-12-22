@@ -34,7 +34,7 @@ ContentPage {
                 }
                 RowLayout {
                     enabled: ColorSchemes.currentData !== null
-                    opacity: enabled ? 1 : 0.55
+                    opacity: enabled ? 1 : 0.38
                     Layout.fillWidth: true
                     Layout.leftMargin: 8
                     Layout.rightMargin: 8
@@ -59,7 +59,7 @@ ContentPage {
                 }
                 RowLayout {
                     enabled: ColorSchemes.currentData !== null
-                    opacity: enabled ? 1 : 0.55
+                    opacity: enabled ? 1 : 0.38
                     Layout.fillWidth: true
                     Layout.leftMargin: 8
                     Layout.rightMargin: 8
@@ -114,6 +114,30 @@ ContentPage {
                         colBackgroundHover: Appearance.colors.colSecondaryContainerHover
                         colRipple: Appearance.colors.colSecondaryContainerActive
                     }
+                }
+            }
+        }
+
+        ContentSection {
+            icon: "speed"
+            shape: MaterialShape.Shape.Cookie6Sided
+            title: Translation.tr("Motion")
+            GroupedList {
+                ConfigSlider {
+                    buttonIcon: "speed"
+                    text: Translation.tr("Animation speed")
+                    enabled: !Config.options.appearance.motion.reduceMotion
+                    usePercentTooltip: false
+                    from: 0.5; to: 2.5
+                    stopIndicatorValues: [1]
+                    value: Config.options.appearance.motion.multiplier
+                    onValueChanged: { Config.options.appearance.motion.multiplier = value }
+                }
+                ConfigSwitch {
+                    buttonIcon: "accessibility_new"
+                    text: Translation.tr("Reduce motion")
+                    checked: Config.options.appearance.motion.reduceMotion
+                    onCheckedChanged: { Config.options.appearance.motion.reduceMotion = checked }
                 }
             }
         }
@@ -383,21 +407,17 @@ ContentPage {
                             checked: Config.options.sidebar.football.enable
                             onCheckedChanged: { Config.options.sidebar.football.enable = checked }
                         }
-                        ConfigSwitch {
-                            buttonIcon: "hub"
-                            text: Translation.tr("Tailnet")
-                            checked: Config.options.sidebar.tailnet.enable
-                            onCheckedChanged: { Config.options.sidebar.tailnet.enable = checked }
-                        }
                     }
-                    // Its own row: four toggles side by side would squeeze the
-                    // labels. The panel this controls only shows once
-                    // ~/.oci/config has an API key; the toggle is always here.
-                    ConfigSwitch {
-                        buttonIcon: "cloud"
-                        text: Translation.tr("Oracle Cloud VPS")
-                        checked: Config.options.sidebar.ociVps.enable
-                        onCheckedChanged: { Config.options.sidebar.ociVps.enable = checked }
+                    ConfigSelectionArray {
+                        text: Translation.tr("Layout")
+                        icon: "view_sidebar"
+                        Layout.fillWidth: false
+                        currentValue: Config.options.sidebar.left.layout
+                        onSelected: newValue => { Config.options.sidebar.left.layout = newValue }
+                        options: [
+                            { displayName: Translation.tr("Home page (default)"), icon: "home", value: "home" },
+                            { displayName: Translation.tr("Tab strip"), icon: "tab", value: "tabs" }
+                        ]
                     }
                 }
             }
@@ -998,6 +1018,12 @@ ContentPage {
                     text: Translation.tr("Show media player info")
                     checked: Config.options.lock.showMedia
                     onCheckedChanged: { Config.options.lock.showMedia = checked }
+                }
+                ConfigSwitch {
+                    buttonIcon: "bedtime"
+                    text: Translation.tr("Enable OLED screensaver")
+                    checked: Config.options.screensaver.enable
+                    onCheckedChanged: { Config.options.screensaver.enable = checked }
                 }
             }
 

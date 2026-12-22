@@ -35,7 +35,7 @@ Singleton {
         return acc;
     }, []).sort()
 
-    // Load user action scripts from ~/.config/illogical-impulse/actions/
+    // Load user action scripts from ~/.config/custard/actions/
     // Uses FolderListModel to auto-reload when scripts are added/removed
     property var userActionScripts: {
         const actions = [];
@@ -172,7 +172,6 @@ Singleton {
 
     property string mathResult: ""
     property string helperScriptPath: FileUtils.trimFileProtocol(Quickshell.shellPath("scripts/super_menu_helper.py"))
-    readonly property var helperCommand: ["env", "QS_OMNI_HISTORY=" + (Config.options.search.omni.enableBrowserHistory ? "1" : "0"), "python3", helperScriptPath]
     property var fileSearchResults: []
     property string lastFileQuery: ""
     property var spotifySearchResults: []
@@ -188,8 +187,9 @@ Singleton {
         } else if (Config.options.search.omni.enableSpotify && /^[pqPQ](\s+.*)?$/.test(root.query)) {
             spotifyHistoryTimer.restart();
             const songQ = root.query.replace(/^[pqPQ]\s*/, "").trim();
-            if (songQ.length > 0)
+            if (songQ.length > 0) {
                 spotifySearchTimer.restart();
+            }
         } else if (Config.options.search.omni.enableBrowserHistory && root.query.trim().length > 0) {
             suggestionTimer.restart();
         }
@@ -199,8 +199,11 @@ Singleton {
         id: spotifyHistoryTimer
         interval: 20
         onTriggered: {
-            if (Config.options.search.omni.enableSpotify && /^[pqPQ](\s+.*)?$/.test(root.query))
-                spotifyHistoryProc.search(root.query[0].toLowerCase() === "p", root.query.replace(/^[pqPQ]\s*/, "").trim());
+            if (Config.options.search.omni.enableSpotify && /^[pqPQ](\s+.*)?$/.test(root.query)) {
+                const isPlay = root.query[0].toLowerCase() === "p";
+                const songQ = root.query.replace(/^[pqPQ]\s*/, "").trim();
+                spotifyHistoryProc.search(isPlay, songQ);
+            }
         }
     }
 
@@ -210,7 +213,7 @@ Singleton {
         function search(isPlay, q) {
             spotifyHistoryProc.running = false;
             spotifyHistoryProc.targetQuery = q.toLowerCase();
-            spotifyHistoryProc.command = [...root.helperCommand, "spotify-history", isPlay ? "play" : "queue", q];
+            spotifyHistoryProc.command = ["python3", root.helperScriptPath, "spotify-history", isPlay ? "play" : "queue", q];
             spotifyHistoryProc.running = true;
         }
         stdout: SplitParser {
@@ -218,18 +221,22 @@ Singleton {
                 try {
                     root.spotifyHistoryResults = JSON.parse(data);
                     root.lastSpotifyHistoryQuery = spotifyHistoryProc.targetQuery;
-                } catch (e) { root.spotifyHistoryResults = []; }
+                } catch (e) {
+                    root.spotifyHistoryResults = [];
+                }
             }
         }
     }
 
     Timer {
         id: suggestionTimer
-        interval: 180
+        // Each run is a python3 start plus a history query; upstream's 35 ms fired on nearly every keystroke.
+        interval: 200
         onTriggered: {
             const q = root.query.trim();
-            if (Config.options.search.omni.enableBrowserHistory && q.length > 0 && !q.startsWith("/"))
+            if (Config.options.search.omni.enableBrowserHistory && q.length > 0 && !q.startsWith("/")) {
                 suggestionProc.search(q);
+            }
         }
     }
 
@@ -239,9 +246,14 @@ Singleton {
         function search(q) {
             suggestionProc.running = false;
             suggestionProc.targetQuery = q.toLowerCase();
-            suggestionProc.command = [...root.helperCommand, "suggestions", q,
+            suggestionProc.command = [
+                "python3",
+                root.helperScriptPath,
+                "suggestions",
+                q,
                 Config.options.search.omni.enableBrowserHistory ? "1" : "0",
-                Config.options.search.omni.enableSpotify ? "1" : "0"];
+                Config.options.search.omni.enableSpotify ? "1" : "0",
+            ];
             suggestionProc.running = true;
         }
         stdout: SplitParser {
@@ -249,17 +261,20 @@ Singleton {
                 try {
                     root.smartSuggestions = JSON.parse(data);
                     root.lastSuggestionQuery = suggestionProc.targetQuery;
-                } catch (e) { root.smartSuggestions = []; }
+                } catch (e) {
+                    root.smartSuggestions = [];
+                }
             }
         }
     }
 
     Timer {
         id: fileSearchTimer
-        interval: 120
+        interval: 250
         onTriggered: {
-            if (Config.options.search.omni.enableFileSearch && root.query.startsWith("/"))
+            if (Config.options.search.omni.enableFileSearch && root.query.startsWith("/")) {
                 fileSearchProc.search(root.query);
+            }
         }
     }
 
@@ -269,7 +284,8 @@ Singleton {
         function search(q) {
             fileSearchProc.running = false;
             fileSearchProc.targetQuery = q;
-            fileSearchProc.command = [...root.helperCommand, "file-search", q];
+            // fd walks $HOME; idle IO/CPU priority keeps a search from stalling the desktop.
+            fileSearchProc.command = ["ionice", "-c3", "nice", "-n", "10", "python3", root.helperScriptPath, "file-search", q];
             fileSearchProc.running = true;
         }
         stdout: SplitParser {
@@ -277,7 +293,9 @@ Singleton {
                 try {
                     root.fileSearchResults = JSON.parse(data);
                     root.lastFileQuery = fileSearchProc.targetQuery;
-                } catch (e) { root.fileSearchResults = []; }
+                } catch (e) {
+                    root.fileSearchResults = [];
+                }
             }
         }
     }
@@ -286,8 +304,12 @@ Singleton {
         id: spotifySearchTimer
         interval: 180
         onTriggered: {
-            if (Config.options.search.omni.enableSpotify && /^[pqPQ]\s+.+/.test(root.query))
-                spotifySearchProc.search(root.query.replace(/^[pqPQ]\s+/, "").trim());
+            if (Config.options.search.omni.enableSpotify && /^[pqPQ]\s+.+/.test(root.query)) {
+                const songQ = root.query.replace(/^[pqPQ]\s+/, "").trim();
+                if (songQ.length > 0) {
+                    spotifySearchProc.search(songQ);
+                }
+            }
         }
     }
 
@@ -297,7 +319,7 @@ Singleton {
         function search(sq) {
             spotifySearchProc.running = false;
             spotifySearchProc.targetSongQuery = sq.toLowerCase();
-            spotifySearchProc.command = [...root.helperCommand, "spotify-search", sq];
+            spotifySearchProc.command = ["python3", root.helperScriptPath, "spotify-search", sq];
             spotifySearchProc.running = true;
         }
         stdout: SplitParser {
@@ -305,7 +327,9 @@ Singleton {
                 try {
                     root.spotifySearchResults = JSON.parse(data);
                     root.lastSpotifyQuery = spotifySearchProc.targetSongQuery;
-                } catch (e) { root.spotifySearchResults = []; }
+                } catch (e) {
+                    root.spotifySearchResults = [];
+                }
             }
         }
     }
@@ -484,9 +508,7 @@ Singleton {
                     }
                 });
             }).filter(Boolean);
-        }
-
-        else if (Config.options.search.omni.enableAiShortcuts && /^(?:gpt|chatgpt|claude|ai)\b/i.test(root.query.trim())) {
+        } else if (Config.options.search.omni.enableAiShortcuts && /^(?:gpt|chatgpt|claude|ai)\b/i.test(root.query.trim())) {
             // Optional AI quick-launch prefixes: gpt, chatgpt, claude, ai
             const fullTrimmed = root.query.trim();
             const firstSpace = fullTrimmed.indexOf(" ");
@@ -504,7 +526,7 @@ Singleton {
                     execute: () => {
                         GlobalStates.overviewOpen = false;
                         if (prompt) Quickshell.clipboardText = prompt;
-                        Quickshell.execDetached([...root.helperCommand, "open-claude", prompt]);
+                        Quickshell.execDetached(["python3", root.helperScriptPath, "open-claude", prompt]);
                     }
                 })];
             } else if (prefix === "gpt" || prefix === "chatgpt") {
@@ -518,7 +540,7 @@ Singleton {
                     execute: () => {
                         GlobalStates.overviewOpen = false;
                         if (prompt) Quickshell.clipboardText = prompt;
-                        Quickshell.execDetached([...root.helperCommand, "open-chatgpt", prompt]);
+                        Quickshell.execDetached(["python3", root.helperScriptPath, "open-chatgpt", prompt]);
                     }
                 })];
             }
@@ -556,9 +578,9 @@ Singleton {
                         iconType: LauncherSearchResult.IconType.Material,
                         execute: () => {
                             if (h.uri) {
-                                Quickshell.execDetached([...root.helperCommand, isPlay ? "spotify-play" : "spotify-queue", h.uri, h.text]);
+                                Quickshell.execDetached(["python3", root.helperScriptPath, isPlay ? "spotify-play" : "spotify-queue", h.uri, h.text]);
                             } else {
-                                Quickshell.execDetached([...root.helperCommand, isPlay ? "spotify-play-query" : "spotify-queue-query", h.text]);
+                                Quickshell.execDetached(["python3", root.helperScriptPath, isPlay ? "spotify-play-query" : "spotify-queue-query", h.text]);
                             }
                         }
                     });
@@ -586,7 +608,7 @@ Singleton {
                 iconName: isPlay ? "play_circle" : "queue_music",
                 iconType: LauncherSearchResult.IconType.Material,
                 execute: () => {
-                    Quickshell.execDetached([...root.helperCommand, isPlay ? "spotify-play-query" : "spotify-queue-query", songQuery]);
+                    Quickshell.execDetached(["python3", root.helperScriptPath, isPlay ? "spotify-play-query" : "spotify-queue-query", songQuery]);
                 }
             });
 
@@ -600,7 +622,7 @@ Singleton {
                         iconName: isPlay ? "play_circle" : "queue_music",
                         iconType: LauncherSearchResult.IconType.Material,
                         execute: () => {
-                            Quickshell.execDetached([...root.helperCommand, isPlay ? "spotify-play" : "spotify-queue", track.uri, track.display]);
+                            Quickshell.execDetached(["python3", root.helperScriptPath, isPlay ? "spotify-play" : "spotify-queue", track.uri, track.display]);
                         },
                         actions: [
                             resultComp.createObject(null, {
@@ -608,7 +630,7 @@ Singleton {
                                 iconName: isPlay ? "queue_music" : "play_arrow",
                                 iconType: LauncherSearchResult.IconType.Material,
                                 execute: () => {
-                                    Quickshell.execDetached([...root.helperCommand, isPlay ? "spotify-queue" : "spotify-play", track.uri, track.display]);
+                                    Quickshell.execDetached(["python3", root.helperScriptPath, isPlay ? "spotify-queue" : "spotify-play", track.uri, track.display]);
                                 }
                             })
                         ]
@@ -735,35 +757,150 @@ Singleton {
             return null;
         }).filter(Boolean);
 
-        const trimmedQuery = root.query.trim();
+        //////// File & Folder Search with "/" /////////
         if (Config.options.search.omni.enableFileSearch && root.query.startsWith("/")) {
-            let files = root.lastFileQuery === root.query ? root.fileSearchResults : [];
-            if (files.length === 0) files = [{ path: root.query, comment: `${root.query} — ${Translation.tr("Open in file manager")}`, verb: "Open", is_dir: true }];
-            return files.map(item => resultComp.createObject(null, {
-                name: item.path, comment: item.comment, verb: Translation.tr(item.verb),
-                type: item.is_dir ? Translation.tr("Folder") : Translation.tr("File"),
-                iconName: item.is_dir ? "folder" : "description", iconType: LauncherSearchResult.IconType.Material,
-                execute: () => Quickshell.execDetached([...root.helperCommand, "file-open", item.path])
-            }));
+            let fileItems = [];
+            if (root.lastFileQuery === root.query && root.fileSearchResults.length > 0) {
+                fileItems = root.fileSearchResults.map(item => {
+                    return resultComp.createObject(null, {
+                        name: item.path,
+                        comment: item.comment,
+                        verb: Translation.tr(item.verb),
+                        type: item.is_dir ? Translation.tr("Folder") : Translation.tr("File"),
+                        iconName: item.is_dir ? "folder" : "description",
+                        iconType: LauncherSearchResult.IconType.Material,
+                        execute: () => {
+                            Quickshell.execDetached(["python3", root.helperScriptPath, "file-open", item.path]);
+                        }
+                    });
+                });
+            } else {
+                fileItems = [resultComp.createObject(null, {
+                    name: root.query,
+                    comment: `${root.query} — ${Translation.tr("Open in file manager")}`,
+                    verb: Translation.tr("Open"),
+                    type: Translation.tr("File"),
+                    iconName: "folder_open",
+                    iconType: LauncherSearchResult.IconType.Material,
+                    execute: () => {
+                        Quickshell.execDetached(["python3", root.helperScriptPath, "file-open", root.query]);
+                    }
+                })];
+            }
+
+            const exactActionMatch = root.allActions.some(a => {
+                const actStr = `${Config.options.search.prefix.action}${a.action}`;
+                return root.query === actStr || root.query.startsWith(actStr + " ");
+            });
+
+            return exactActionMatch ? launcherActionObjects.concat(fileItems) : fileItems.concat(launcherActionObjects);
         }
+
+        //////// Direct domain / URL -> open in Default Browser /////////
+        const trimmedQuery = root.query.trim();
         let domainResultObject = null;
         if (Config.options.search.omni.enableDirectUrl) {
             const hasScheme = /^https?:\/\//i.test(trimmedQuery);
             const domainMatch = /^(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+([a-z]{2,24})(?::\d+)?(?:[\/?#]\S*)?$/i.exec(trimmedQuery);
             const fileExtLike = ["txt", "md", "py", "js", "sh", "json", "pdf", "png", "jpg", "jpeg", "qml", "lua", "conf", "ini", "zip", "log", "csv", "yml", "yaml", "html", "css", "cpp", "java", "mp3", "mp4"];
-            if (domainMatch && (hasScheme || !fileExtLike.includes(domainMatch[1].toLowerCase()))) {
-                const targetUrl = hasScheme ? trimmedQuery : `https://${trimmedQuery}`;
+            const isDomain = domainMatch !== null && (hasScheme || !fileExtLike.includes(domainMatch[1].toLowerCase()));
+            if (isDomain) {
+                const targetUrl = hasScheme ? trimmedQuery : "https://" + trimmedQuery;
                 domainResultObject = resultComp.createObject(null, {
-                    name: trimmedQuery, comment: Translation.tr("Open directly in browser"), verb: Translation.tr("Open"),
-                    type: Translation.tr("Website"), iconName: "language", iconType: LauncherSearchResult.IconType.Material,
-                    execute: () => Quickshell.execDetached([...root.helperCommand, "open-url", targetUrl])
+                    name: trimmedQuery,
+                    comment: Translation.tr("Open directly in browser"),
+                    verb: Translation.tr("Open"),
+                    type: Translation.tr("Website"),
+                    iconName: 'language',
+                    iconType: LauncherSearchResult.IconType.Material,
+                    execute: () => {
+                        Quickshell.execDetached(["python3", root.helperScriptPath, "open-url", targetUrl]);
+                    }
                 });
             }
         }
 
         //////// Prioritized by prefix /////////
         let result = [];
-        if (domainResultObject) result.push(domainResultObject);
+        if (domainResultObject)
+            result.push(domainResultObject);
+
+        //////// Smart Suggestions (Browser History + Launcher History) /////////
+        if (Config.options.search.omni.enableBrowserHistory && root.lastSuggestionQuery === trimmedQuery.toLowerCase() && root.smartSuggestions.length > 0) {
+            for (let i = 0; i < root.smartSuggestions.length; i++) {
+                const s = root.smartSuggestions[i];
+                if (s.type === "browser_url" || s.type === "url") {
+                    result.push(resultComp.createObject(null, {
+                        name: s.text,
+                        comment: (s.data ? `${s.data} • ` : "") + `${Translation.tr("Browser history")} (${s.count || 1})`,
+                        verb: Translation.tr("Open"),
+                        type: Translation.tr("Website"),
+                        iconName: "history",
+                        iconType: LauncherSearchResult.IconType.Material,
+                        execute: () => {
+                            Quickshell.execDetached(["python3", root.helperScriptPath, "open-url", s.text]);
+                        }
+                    }));
+                } else if (Config.options.search.omni.enableSpotify && s.type === "spotify_play") {
+                    result.push(resultComp.createObject(null, {
+                        name: `p ${s.text}`,
+                        comment: `${Translation.tr("Recent track")}: ${s.text} (${s.count || 1})`,
+                        verb: Translation.tr("Play"),
+                        type: "Spotify",
+                        iconName: "play_circle",
+                        iconType: LauncherSearchResult.IconType.Material,
+                        execute: () => {
+                            if (s.data) {
+                                Quickshell.execDetached(["python3", root.helperScriptPath, "spotify-play", s.data, s.text]);
+                            } else {
+                                Quickshell.execDetached(["python3", root.helperScriptPath, "spotify-play-query", s.text]);
+                            }
+                        }
+                    }));
+                } else if (Config.options.search.omni.enableSpotify && s.type === "spotify_queue") {
+                    result.push(resultComp.createObject(null, {
+                        name: `q ${s.text}`,
+                        comment: `${Translation.tr("Recent queued track")}: ${s.text} (${s.count || 1})`,
+                        verb: Translation.tr("Queue"),
+                        type: "Spotify",
+                        iconName: "queue_music",
+                        iconType: LauncherSearchResult.IconType.Material,
+                        execute: () => {
+                            if (s.data) {
+                                Quickshell.execDetached(["python3", root.helperScriptPath, "spotify-queue", s.data, s.text]);
+                            } else {
+                                Quickshell.execDetached(["python3", root.helperScriptPath, "spotify-queue-query", s.text]);
+                            }
+                        }
+                    }));
+                } else if (s.type === "search") {
+                    result.push(resultComp.createObject(null, {
+                        name: s.text,
+                        comment: `${Translation.tr("Recent search")}: "${s.text}" (${s.count || 1})`,
+                        verb: Translation.tr("Search"),
+                        type: Translation.tr("Web search"),
+                        iconName: "search",
+                        iconType: LauncherSearchResult.IconType.Material,
+                        execute: () => {
+                            Quickshell.execDetached(["python3", root.helperScriptPath, "open-search", s.text, Config.options.search.engineBaseUrl]);
+                        }
+                    }));
+                } else if (s.type === "command") {
+                    result.push(resultComp.createObject(null, {
+                        name: s.text,
+                        comment: `${Translation.tr("Recent command")}: ${s.text} (${s.count || 1})`,
+                        verb: Translation.tr("Run"),
+                        type: Translation.tr("Command"),
+                        fontType: LauncherSearchResult.FontType.Monospace,
+                        iconName: "terminal",
+                        iconType: LauncherSearchResult.IconType.Material,
+                        execute: () => {
+                            Quickshell.execDetached(["python3", root.helperScriptPath, "run-shell", s.text]);
+                        }
+                    }));
+                }
+            }
+        }
         const startsWithNumber = /^\d/.test(root.query);
         const startsWithMathPrefix = root.query.startsWith(Config.options.search.prefix.math);
         const startsWithShellCommandPrefix = root.query.startsWith(Config.options.search.prefix.shellCommand);
@@ -783,23 +920,6 @@ Singleton {
         ////////// Launcher actions ////////////
         result = result.concat(launcherActionObjects);
 
-        if (Config.options.search.omni.enableBrowserHistory && root.lastSuggestionQuery === trimmedQuery.toLowerCase()) {
-            for (const s of root.smartSuggestions) {
-                if (s.type === "browser_url" || s.type === "url") result.push(resultComp.createObject(null, {
-                    name: s.text, comment: `${Translation.tr("Browser history")} (${s.count || 1})`,
-                    verb: Translation.tr("Open"), type: Translation.tr("Website"), iconName: "history",
-                    iconType: LauncherSearchResult.IconType.Material,
-                    execute: () => Quickshell.execDetached([...root.helperCommand, "open-url", s.text])
-                }));
-                else if (s.type === "search" || s.type === "command") result.push(resultComp.createObject(null, {
-                    name: s.text, comment: `${Translation.tr("Recent")} (${s.count || 1})`,
-                    verb: s.type === "search" ? Translation.tr("Search") : Translation.tr("Run"),
-                    type: s.type === "search" ? Translation.tr("Web search") : Translation.tr("Command"),
-                    iconName: s.type === "search" ? "search" : "terminal", iconType: LauncherSearchResult.IconType.Material,
-                    execute: () => Quickshell.execDetached([...root.helperCommand, s.type === "search" ? "open-search" : "run-shell", s.text, Config.options.search.engineBaseUrl])
-                }));
-            }
-        }
         /// Math result, command, web search ///
         if (Config.options.search.prefix.showDefaultActionsWithoutPrefix) {
             if (!startsWithShellCommandPrefix)

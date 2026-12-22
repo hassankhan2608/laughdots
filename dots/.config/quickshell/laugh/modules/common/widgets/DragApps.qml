@@ -3,6 +3,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import "../functions/layout_ops.js" as LayoutOps
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
@@ -51,15 +52,8 @@ Item {
         return DockStyle.vertical ? point.y : point.x
     }
 
-    function swapSlots(fromPos, toPos) {
-        if (fromPos === toPos) return
-        if (fromPos < 0 || fromPos >= _workOrder.length) return
-        if (toPos   < 0 || toPos   >= _workOrder.length) return
-        let arr = _workOrder.slice()
-        let tmp = arr[fromPos]
-        arr[fromPos] = arr[toPos]
-        arr[toPos]   = tmp
-        _workOrder = arr
+    function moveSlot(fromPos, toPos) {
+        _workOrder = LayoutOps.move(_workOrder, fromPos, toPos)
     }
 
     function commitOrder() {
@@ -167,9 +161,13 @@ Item {
                 windows: slotItem.appEntry?.toplevels ?? []
                 onClicked: {
                     if (!dockBtn.focusNextWindow())
-                        slotItem.deskEntry?.execute()
+                        dockBtn.launch()
                 }
-                middleClickAction: () => { slotItem.deskEntry?.execute() }
+                middleClickAction: () => dockBtn.launch()
+                function launch() {
+                    DockLaunchTracker.markLaunching(slotItem.appId)
+                    slotItem.deskEntry?.execute()
+                }
                 altAction:         () => { root.contextMenu?.open(dockBtn, slotItem.appId) }
 
                 DockTooltip {
@@ -179,11 +177,18 @@ Item {
                     contextMenu: root.contextMenu
                 }
 
-                contentItem: DockAppIcon {
-                    anchors.centerIn: parent
-                    iconSource: SystemAppearance.iconPath(AppSearch.guessIcon(slotItem.appId), "image-missing")
-                    windowCount: slotItem.appEntry?.toplevels?.length ?? 0
-                    active: slotItem.appActive
+                contentItem: DockIconMotion {
+                    hovered: dockBtn.hovered
+                    pressed: dockBtn.down
+                    dragging: root._dragging
+                    launching: DockLaunchTracker.isLaunching(slotItem.appId)
+
+                    DockAppIcon {
+                        anchors.centerIn: parent
+                        iconSource: SystemAppearance.iconPath(AppSearch.guessIcon(slotItem.appId), "image-missing")
+                        windowCount: slotItem.appEntry?.toplevels?.length ?? 0
+                        active: slotItem.appActive
+                    }
                 }
             }
 
@@ -209,30 +214,24 @@ Item {
                     const currentVisualIdx = root.activeDragVisualIndex
                     if (currentVisualIdx < 0) return
 
-                    const dragX = DockStyle.vertical ? dragHandler.centroid.scenePosition.y : dragHandler.centroid.scenePosition.x
-                    let minDist    = Infinity
-                    let nearestIdx = currentVisualIdx
-
+                    const scenePos = dragHandler.centroid.scenePosition
+                    const dragX = DockStyle.vertical ? scenePos.y : scenePos.x
+                    const centres = []
                     for (let i = 0; i < slotRepeater.count; i++) {
-                        if (i === currentVisualIdx) continue
-                        const child = slotRepeater.itemAt(i)
-                        if (!child) continue
-                        const cc   = child.mapToItem(null, child.width / 2, child.height / 2)
-                        const dist = Math.abs(dragX - (DockStyle.vertical ? cc.y : cc.x))
-                        if (dist < minDist) { minDist = dist; nearestIdx = i }
+                        const child = i === currentVisualIdx ? null : slotRepeater.itemAt(i)
+                        centres.push(child ? child.mapToItem(null, child.width / 2, child.height / 2) : null)
                     }
+                    const nearestIdx = LayoutOps.indexAt(centres, scenePos, DockStyle.vertical ? "y" : "x")
 
-                    if (nearestIdx !== currentVisualIdx) {
-                        const neighbor = slotRepeater.itemAt(nearestIdx)
-                        if (!neighbor) return
-                        const nc = neighbor.mapToItem(null, neighbor.width / 2, neighbor.height / 2)
+                    if (nearestIdx >= 0 && nearestIdx !== currentVisualIdx) {
+                        const nc = centres[nearestIdx]
                         const ncAxis = DockStyle.vertical ? nc.y : nc.x
                         const shouldSwap = (nearestIdx > currentVisualIdx)
                             ? (dragX >= ncAxis)
                             : (dragX <= ncAxis)
 
                         if (shouldSwap) {
-                            root.swapSlots(currentVisualIdx, nearestIdx)
+                            root.moveSlot(currentVisualIdx, nearestIdx)
                             root.activeDragVisualIndex = nearestIdx
                         }
                     }
@@ -244,9 +243,11 @@ Item {
     PopupWindow {
         id: previewPopup
         // The button whose windows the card shows. It only changes to a button
-        // that has a preview, so a card that is closing keeps its content and place.
+        // that has a preview, so a card that is closing (pointer moved to an app
+        // with no windows) keeps its content and place while it fades out.
         property Item shownButton: null
         readonly property var appTopLevel: shownButton?.appToplevel ?? null
+        // Also catches the hovered app opening its first window.
         readonly property bool hoveredHasPreview: DockStyle.previewsFor(root.lastHoveredButton?.appToplevel)
         onHoveredHasPreviewChanged: followHoveredButton()
 
@@ -258,13 +259,15 @@ Item {
             previewPopup.cachedCenter = root.popupCenterForButton(button)
         }
 
-        // One window: a header carries the app name, window title and close button.
+        // One window: a header carries the app name, window title and close button,
+        // and the tile drops its own title row.
         readonly property bool mergedHeader: appTopLevel?.toplevels?.length === 1
 
         property bool shouldShow: (popupMouseArea.containsMouse || root.buttonHovered)
                                   && !root._dragging
                                   && !(root.contextMenu?.isOpen ?? false)
                                   && hoveredHasPreview
+
         property bool show: false
         property real cachedCenter: 0
         readonly property real shiftX: DockStyle.position === "left" ? -12 : DockStyle.position === "right" ? 12 : 0
@@ -291,7 +294,9 @@ Item {
                 closeAnim.stop()
                 openAnim.restart()
             } else if (root.buttonHovered) {
-                // The newly hovered icon has no preview and may show a tooltip.
+                // Pointer moved to another dock icon (one with no preview, which
+                // shows its tooltip instead): drop the card at once rather than
+                // fading it over the new tooltip.
                 openAnim.stop()
                 closeAnim.stop()
                 body.opacity = 0
@@ -391,7 +396,8 @@ Item {
                 : DockStyle.position === "right" ? (Edges.Bottom | Edges.Left)
                 : (Edges.Top | Edges.Right)
             edges: Edges.Top | Edges.Left
-            // Align the visible card edge with the shared popup boundary.
+            // The card has an elevation margin around it, so shift by that to put
+            // its visible edge on DockStyle.popupSideEdge / popupBottomEdge.
             rect.x: DockStyle.vertical
                 ? DockStyle.popupSideEdge(root.QsWindow.window?.width ?? 0)
                     + (DockStyle.position === "left" ? -1 : 1) * Appearance.sizes.elevationMargin
@@ -399,12 +405,14 @@ Item {
             rect.y: DockStyle.vertical ? 0 : DockStyle.popupBottomEdge + Appearance.sizes.elevationMargin
         }
 
-        // Keep the large popup surface from stealing hover outside the card and gap.
+        visible: body.opacity > 0
+        // Only the card (plus the gap down to the dock) takes input. The popup
+        // surface is larger than the card and overlaps the dock's edge, so
+        // without this it would steal hover from neighbouring dock icons.
         mask: Region {
             item: popupBackground
             Region { item: gapBridge }
         }
-        visible: body.opacity > 0
         color: "transparent"
         implicitWidth: DockStyle.vertical ? popupMouseArea.implicitWidth : (root.QsWindow.window?.width ?? 1)
         implicitHeight: DockStyle.vertical
@@ -445,8 +453,8 @@ Item {
                     }
                 ]
 
-                // Covers the gap between the card and dock so pointer movement
-                // into the preview does not close it.
+                // Covers the gap between the card and the dock, so moving the
+                // pointer from the icon to the card keeps the preview open.
                 Item {
                     id: gapBridge
                     readonly property real size: DockStyle.popupGap + 2
@@ -457,7 +465,6 @@ Item {
                     width: DockStyle.vertical ? size : popupBackground.width
                     height: DockStyle.vertical ? popupBackground.height : size
                 }
-
 
                 StyledRectangularShadow {
                     target: popupBackground
@@ -500,14 +507,19 @@ Item {
                         spacing: 0
 
                         RowLayout {
+                            id: previewHeader
+                            // Only for a single window, where it replaces the tile's title row.
+                            // With several windows the hovered icon and the tile titles say enough.
                             visible: previewPopup.mergedHeader
                             Layout.fillWidth: true
+                            // Takes the place of the tile's title row, so the popup height is unchanged.
                             Layout.preferredHeight: root.windowControlsHeight
                             Layout.leftMargin: 5
                             spacing: 6
 
                             IconImage {
                                 implicitSize: 16
+                                // Guarded so the icon lookup only runs when the header is shown.
                                 source: previewPopup.mergedHeader
                                     ? SystemAppearance.iconPath(AppSearch.guessIcon(previewPopup.appTopLevel.appId), "image-missing")
                                     : ""
@@ -521,6 +533,7 @@ Item {
                             }
 
                             StyledText {
+                                // Width 0 so a long window title never widens the card; it elides instead.
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 0
                                 font.pixelSize: Appearance.font.pixelSize.small
@@ -560,12 +573,12 @@ Item {
                                             visible: !previewPopup.mergedHeader
                                             contentWidth: parent.width - anchors.margins * 2
 
-                                            StyledText {
+                                            // Five browser windows elided at this width are five identical rows.
+                                            MarqueeText {
                                                 Layout.margins: 5
                                                 Layout.fillWidth: true
                                                 font.pixelSize: Appearance.font.pixelSize.small
-                                                text: windowButton.modelData?.title
-                                                elide: Text.ElideRight
+                                                text: windowButton.modelData?.title ?? ""
                                                 color: DockStyle.popupTextColor
                                             }
 
@@ -581,7 +594,7 @@ Item {
                                             implicitHeight: screencopyView.height
                                             implicitWidth:  screencopyView.width
 
-                                            ScreencopyView {
+                                            SmoothScreencopyView {
                                                 id: screencopyView
                                                 anchors.centerIn: parent
                                                 captureSource: windowButton.modelData
@@ -600,6 +613,8 @@ Item {
                                                 }
                                             }
 
+                                            // Ring on the app's focused window, so scrolling on the
+                                            // icon shows which window is now active.
                                             Rectangle {
                                                 anchors.fill: screencopyView
                                                 anchors.margins: -3

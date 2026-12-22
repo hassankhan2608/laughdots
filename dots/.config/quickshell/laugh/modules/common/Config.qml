@@ -81,8 +81,8 @@ Singleton {
             property string panelFamily: "ii" // "ii", "waffle"
 
             property JsonObject policies: JsonObject {
-                property int ai: 0 // 0: No | 1: Yes | 2: Local
-                property int weeb: 0 // 0: No | 1: Open | 2: Closet
+                property int ai: 1 // 0: No | 1: Yes | 2: Local
+                property int weeb: 1 // 0: No | 1: Open | 2: Closet
             }
 
             property JsonObject ai: JsonObject {
@@ -127,8 +127,17 @@ Singleton {
                     property string reading: "Readex Pro"
                     property string expressive: "Space Grotesk"
                 }
+                // How fast the shell moves. `multiplier` is a speed preference
+                // and is clamped to motion_policy.js's sanctioned range;
+                // `reduceMotion` is an accessibility state and is deliberately
+                // a separate key, because a floor a slider can land on is a
+                // floor a user can leave by accident.
+                property JsonObject motion: JsonObject {
+                    property real multiplier: 1.0
+                    property bool reduceMotion: false
+                }
                 property JsonObject transparency: JsonObject {
-                    property bool enable: true
+                    property bool enable: false
                     property bool automatic: true
                     property real backgroundTransparency: 0.11
                     property real contentTransparency: 0.57
@@ -225,7 +234,7 @@ Singleton {
                     property int repeatRate: 35
                     property int followMouse: 1
                     property JsonObject touchpad: JsonObject {
-                        property bool naturalScroll: true
+                        property bool naturalScroll: false
                         property bool disableWhileTyping: true
                         property bool clickfingerBehavior: false
                         property real scrollFactor: 0.7
@@ -254,6 +263,76 @@ Singleton {
                 property real animationSpeed: 1
                 property string borderColor: "layer0Border"
                 property list<string> collapsedSections: []
+            }
+
+            property JsonObject cheatsheet: JsonObject {
+                // A nerdfont glyph replaces the Super keycap's label when set
+                property string superKey: ""
+                property bool useMacSymbol: false
+                // One keycap per key. Off, a chord is drawn as a single wide
+                // keycap reading "SUPER SHIFT ALT R", which looks like one key
+                // with a long name rather than four keys held together.
+                property bool splitButtons: true
+                property bool useMouseSymbol: false
+                property bool useFnSymbol: false
+                // Appearance.font.pixelSize.smaller, as a literal: Config is
+                // read by Appearance, so it does not read Appearance back.
+                property JsonObject fontSize: JsonObject {
+                    property int key: 12
+                    property int comment: 12
+                }
+
+                // The typing test tab (Monkeytype-style).
+                property bool enableTypingTest: true
+                property JsonObject typingTest: JsonObject {
+                    property string language: "english_1k"
+                    property string mode: "time"
+                    // Zen without a target is free typing; guided zen keeps the
+                    // generated words but drops both limits, so the test only
+                    // ends when the user says so.
+                    property bool zenGuided: false
+                    property int time: 30
+                    property int words: 50
+                    property bool punctuation: false
+                    property bool numbers: false
+                    property bool showLiveWpm: false
+                    property bool showLiveAccuracy: false
+                    property bool smoothCaret: true
+                    // Typing surface. fontSize is the target text size in px:
+                    // the test is the hero of the page, so it does not follow
+                    // the shell's body scale.
+                    property int fontSize: 26
+                    property int visibleLines: 3
+                    property string caretStyle: "line" // line, block, underline, off
+                    // Highlight everything but the current word at reduced
+                    // emphasis, the way Monkeytype's word highlight does.
+                    property bool highlightCurrentWord: false
+                    property bool blindMode: false
+                    // Tab restarts the test, as on Monkeytype. Off by default
+                    // because Tab also walks the page's controls.
+                    property bool quickRestart: false
+                    // Finish a words/quote test on the last word without
+                    // needing a trailing space.
+                    property bool finishOnLastWord: true
+                    property JsonObject keyboard: JsonObject {
+                        property bool enable: true
+                        property string layout: "qwerty" // qwerty, qwertz, azerty, dvorak, colemak
+                        property bool highlightNextKey: true
+                    }
+                    property JsonObject sounds: JsonObject {
+                        property bool enable: true
+                        // Monkeytype pack ids, catalogued in
+                        // assets/typing/sounds-manifest.json.
+                        property string theme: "click1"
+                        property string errorTheme: "error1"
+                        property int volume: 55
+                        property bool errorSound: true
+                    }
+                    property JsonObject history: JsonObject {
+                        property bool enable: true
+                        property int maxEntries: 100
+                    }
+                }
             }
 
             property JsonObject background: JsonObject {
@@ -537,12 +616,12 @@ Singleton {
                 property bool followFrameColor: false
                 property bool centerOnlyReserveFrame: false
                 property bool bottom: false // Instead of top
-                property int cornerStyle: 4 // 0: Hug | 1: Float | 2: Plain rectangle | 3: M3 | 4: M3 Hug | 5: Panel | 6: Split Hug
+                property int cornerStyle: 0 // 0: Hug | 1: Float | 2: Plain rectangle | 3: M3 | 4: M3 Hug | 5: Panel | 6: Split Hug
                 property string groupColor: "layer1"
                 property bool floatStyleShadow: true // Show shadow behind bar when cornerStyle == 1 (Float)
                 property string borderless: "pills"
                 property list<var> widgetStyles: []
-                property string topLeftIcon: "spark" // Options: "distro" or any icon name in ~/.config/quickshell/laugh/assets/icons
+                property string topLeftIcon: "spark" // Options: "distro" or any icon name in ~/.config/quickshell/ii/assets/icons
                 property bool showBackground: true
                 property bool verbose: true
                 property bool vertical: false
@@ -554,15 +633,20 @@ Singleton {
                     property bool alwaysShowCpuTemp: false
                     property bool alwaysShowDisk: false
                     property bool alwaysShowRam: true
+                    property bool alwaysShowGpu: false
+                    property bool alwaysShowGpuTemp: false
+                    property bool alwaysShowVram: false
                     property int memoryWarningThreshold: 95
                     property int swapWarningThreshold: 85
                     property int cpuWarningThreshold: 90
+                    property int gpuWarningThreshold: 90
+                    property int vramWarningThreshold: 95
                 }
 
                 property JsonObject aiUsage: JsonObject {
                     property bool claudeEnabled: true
                     property bool codexEnabled: true
-                    property int tokenLimit: 1000000
+                    property list<string> popupHidden: [] // omp provider ids, e.g. "github-copilot"
                     property int updateInterval: 60
                 }
 
@@ -579,7 +663,7 @@ Singleton {
 
                 property JsonObject layouts: JsonObject {
                     property list<string> leftLayout: ["launcherButton", "workspaces", "activeWindow"]
-                    property list<string> middleLayout: ["clockWidget", "batteryIndicator", "networkSpeed"]
+                    property list<string> middleLayout: ["clockWidget"]
                     property list<string> rightLayout: ["sysTray", "utilButtons", "systemIcons", "powerButton"]
                 }
                 
@@ -604,7 +688,7 @@ Singleton {
                 property JsonObject workspaces: JsonObject {
                     property bool monochromeIcons: true
                     property int shown: 10
-                    property bool showAppIcons: true
+                    property bool showAppIcons: false
                     property string indicatorStyle: "dot" // "dot" or "icon"
                     property string style: "default" // "default", "gnome", "dots", "ticks"
                     property bool alwaysShowNumbers: true
@@ -627,7 +711,7 @@ Singleton {
                 property JsonObject tooltips: JsonObject {
                     property bool enable: true
                     property bool clickToShow: false
-                    property string style: "morph"
+                    property string style: "default"
                 }
                 property JsonObject media: JsonObject {
                     property string preferredPlayer: ""
@@ -656,7 +740,7 @@ Singleton {
 
             property JsonObject conflictKiller: JsonObject {
                 property bool autoKillNotificationDaemons: false
-                property bool autoKillTrays: true
+                property bool autoKillTrays: false
             }
 
             property JsonObject crosshair: JsonObject {
@@ -693,6 +777,10 @@ Singleton {
                 property list<string> pinnedApps: [ // IDs of pinned entries
                     "org.kde.dolphin", "kitty",]
                 property list<string> ignoredAppRegexes: []
+            }
+
+            property JsonObject dropShelf: JsonObject {
+                property int autoDismissSeconds: 5 // Close an untouched summoned shelf (0 = never)
             }
 
             property JsonObject interactions: JsonObject {
@@ -739,7 +827,7 @@ Singleton {
 
             property JsonObject light: JsonObject {
                 property JsonObject night: JsonObject {
-                    property bool automatic: false
+                    property bool automatic: true
                     property string from: "19:00" // Format: "HH:mm", 24-hour time
                     property string to: "06:30"   // Format: "HH:mm", 24-hour time
                     property int colorTemperature: 5000
@@ -777,6 +865,35 @@ Singleton {
 
             property JsonObject networking: JsonObject {
                 property string userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36"
+                property JsonObject tailscale: JsonObject {
+                    property bool enable: true
+                    property int pollInterval: 5000 // ms
+                }
+                property JsonObject phoneConnect: JsonObject {
+                    property bool enable: true
+                    // Battery/reachability drift slowly, and each sweep is a
+                    // chain of busctl processes - poll gentler than the others.
+                    property int pollInterval: 10000 // ms
+                }
+            }
+
+            property JsonObject gameDetector: JsonObject {
+                property bool enable: true
+                property bool useGpuHeuristic: true
+                // Drive HyprlandConfig game mode automatically while a game is focused.
+                property bool autoGameMode: false
+                property var extraClasses: []
+            }
+
+            property JsonObject accounts: JsonObject {
+                property JsonObject proton: JsonObject {
+                    property JsonObject vpn: JsonObject {
+                        property bool enable: true
+                        // Each status read spawns the Python helper (~0.5 s), so
+                        // this only ticks while the quick panel is open.
+                        property int pollInterval: 60000 // ms
+                    }
+                }
             }
 
             property JsonObject notifications: JsonObject {
@@ -791,6 +908,11 @@ Singleton {
             property JsonObject osk: JsonObject {
                 property string layout: "qwerty_full"
                 property bool pinnedOnStartup: false
+                // Light OSK keys while the physical key is held (KeyMonitor).
+                property bool showPhysicalKeys: true
+                // Keycast OSD: show recent key combos on screen (for streams/
+                // screencasts). Runs the evdev reader outside the OSK too.
+                property bool keycastEnable: false
             }
 
             property JsonObject overlay: JsonObject {
@@ -854,22 +976,6 @@ Singleton {
                 property int interval: 4
             }
 
-            property JsonObject cheatsheet: JsonObject {
-                // Use a nerdfont to see the icons
-                // 0: 󰖳  | 1: 󰌽 | 2: 󰘳 | 3:  | 4: 󰨡
-                // 5:  | 6:  | 7: 󰣇 | 8:  | 9: 
-                // 10:  | 11:  | 12:  | 13:  | 14: 󱄛
-                property string superKey: ""
-                property bool useMacSymbol: false
-                property bool splitButtons: false
-                property bool useMouseSymbol: false
-                property bool useFnSymbol: false
-                property JsonObject fontSize: JsonObject {
-                    property int key: Appearance.font.pixelSize.smaller
-                    property int comment: Appearance.font.pixelSize.smaller
-                }
-            }
-
             property JsonObject search: JsonObject {
                 property int nonAppResultDelay: 30 // This prevents lagging when typing
                 property string engineBaseUrl: "https://www.google.com/search?q="
@@ -894,11 +1000,11 @@ Singleton {
                     property bool useCircleSelection: false
                 }
                 property JsonObject omni: JsonObject {
-                    property bool enableFileSearch: false // Opt-in: "/" path & file search
-                    property bool enableBrowserHistory: false // Opt-in: browser and launcher history suggestions
-                    property bool enableDirectUrl: false // Opt-in: launch typed domains/URLs directly
+                    property bool enableFileSearch: true
+                    property bool enableBrowserHistory: true
+                    property bool enableDirectUrl: true
                     property bool enableAiShortcuts: false // Opt-in: gpt / chatgpt / claude / ai prefixes
-                    property bool enableSpotify: false // Opt-in: p / q Spotify shortcuts
+                    property bool enableSpotify: false // Opt-in: p <song> / q <song> prefixes + queue daemon
                 }
             }
 
@@ -913,7 +1019,19 @@ Singleton {
                 property bool keepRightSidebarLoaded: true
                 property string leftLastPage: "home"
                 property bool leftRememberPage: true
+                property JsonObject left: JsonObject {
+                    property string layout: "home" // "home": pC home-page picker; "tabs": ImI drag-down tab strip
+                }
+                property JsonObject translator: JsonObject {
+                    property bool enable: false
+                    property int delay: 300 // Delay before sending request. Reduces (potential) rate limits and lag.
+                }
                 property JsonObject tailnet: JsonObject {
+                    property bool enable: true
+                }
+                property JsonObject phone: JsonObject {
+                    // Also the notification mirror's dedupe: PhoneNotifications
+                    // reads this as `mirrorActive`.
                     property bool enable: true
                 }
                 property JsonObject ociVps: JsonObject {
@@ -926,10 +1044,6 @@ Singleton {
                     // Metered usage moves once a day and the Usage API is
                     // rate limited per tenancy, so this is deliberately slow.
                     property int pollInterval: 900000
-                }
-                property JsonObject translator: JsonObject {
-                    property bool enable: false
-                    property int delay: 300 // Delay before sending request. Reduces (potential) rate limits and lag.
                 }
                 property JsonObject football: JsonObject {
                     property bool enable: false
@@ -969,8 +1083,8 @@ Singleton {
                     property bool bottom: false
                     property bool valueScroll: true
                     property bool clickless: false
-                    property int cornerRegionWidth: 276
-                    property int cornerRegionHeight: 8
+                    property int cornerRegionWidth: 250
+                    property int cornerRegionHeight: 5
                     property string bottomLeftAction: "sidebarLeftOpen"
                     property string bottomRightAction: "sidebarRightOpen"
                     property bool visualize: false
@@ -988,14 +1102,13 @@ Singleton {
                             { "size": 1, "type": "idleInhibitor" },
                             { "size": 1, "type": "mic" },
                             { "size": 2, "type": "audio" },
-                            { "size": 2, "type": "nightLight" },
-                            { "size": 2, "type": "vpn" }
+                            { "size": 2, "type": "nightLight" }
                         ]
                     }
                 }
 
                 property JsonObject quickSliders: JsonObject {
-                    property bool enable: false
+                    property bool enable: true
                     property bool showMic: false
                     property bool showVolume: true
                     property bool showBrightness: true
@@ -1011,16 +1124,57 @@ Singleton {
 
             property JsonObject screenRecord: JsonObject {
                 property string savePath: Directories.videos.replace("file://","") // strip "file://"
+                // The region selector's audio toggles for region recordings.
                 property bool systemAudio: false
                 property bool microphone: false
+                property int fps: 60
+                property string quality: "very_high" // medium | high | very_high | ultra
+                property string codec: "auto" // auto | h264 | hevc | av1
+                property string audioCodec: "opus" // opus | aac | flac
+                property bool recordAudio: true // desktop audio on recordings/replays
+                property bool recordMic: false // merge the mic into the audio track
+                property bool showCursor: true
+                property string framerateMode: "vfr" // cfr | vfr | content
+                // Recordings made on an HDR display are stored as real HDR10
+                // (the _hdr codec variants; see scripts/videos/record.sh). That
+                // is correct in HDR-aware players and washed out everywhere
+                // else - VLC's defaults, Discord embeds, browsers, editors,
+                // none of which tonemap. This switch trades the HDR away after
+                // the fact: when a save lands, the file is tonemapped to bt709
+                // SDR in the background and replaced. Default off - "preserve
+                // HDR" was the explicit choice when HDR recording was added.
+                property bool tonemapSdr: false
+                property JsonObject replay: JsonObject {
+                    property bool enable: false // instant-replay ring buffer daemon
+                    property int duration: 120 // seconds kept in the buffer
+                    property string savePath: "" // "" = screenRecord.savePath
+                    property string monitor: "" // "" = whole screen
+                    property string storage: "ram" // ram | disk
+                    property bool restartOnSave: false // clear the buffer after each save
+                }
             }
 
             property JsonObject screenSnip: JsonObject {
                 property string savePath: "" // only copy to clipboard when empty
             }
 
+            property JsonObject screenshotResult: JsonObject {
+                property bool enable: true
+                property int timeoutMs: 6000
+                // Annotation tool override; [] = auto-detect (swappy, then satty).
+                property list<string> editorCommand: []
+            }
+
+            // OLED screensaver. The idle trigger lives in hypridle.conf (keep its
+            // listener timeout in sync); show() no-ops unless enable is true.
+            property JsonObject screensaver: JsonObject {
+                property bool enable: false
+                property string mode: "black" // "black" | "clock"
+                property int timeout: 240 // seconds (mirror in hypridle.conf; must be < lock timeout)
+            }
+
             property JsonObject sounds: JsonObject {
-                property bool battery: true
+                property bool battery: false
                 property bool pomodoro: false
                 property string theme: "freedesktop"
             }
@@ -1088,6 +1242,61 @@ Singleton {
                     property list<string> networkNameKeywords: ["airport", "cafe", "college", "company", "eduroam", "free", "guest", "public", "school", "university"]
                     property list<string> fileKeywords: ["anime", "booru", "ecchi", "hentai", "yande.re", "konachan", "breast", "nipples", "pussy", "nsfw", "spoiler", "girl"]
                     property list<string> linkKeywords: ["hentai", "porn", "sukebei", "hitomi.la", "rule34", "gelbooru", "fanbox", "dlsite"]
+                }
+            }
+
+            property JsonObject phone: JsonObject {
+                property bool showPeripheralCards: true // the mirror / webcam / microphone cards
+                property JsonObject contacts: JsonObject {
+                    property bool enabled: true
+                    property list<string> favoriteIds: []
+                    property string sortBy: "first" // first | last
+                    property bool hideUnnamed: true
+                }
+                property JsonObject scrcpy: JsonObject {
+                    property bool stayAwake: false
+                    property bool turnScreenOff: false
+                    property bool noPowerOn: false
+                    property bool noAudio: false
+                    property bool showTouches: false
+                    property bool fullscreen: false
+                    property bool alwaysOnTop: false
+                    property int maxFps: 0 // 0 = the phone's own rate
+                    property string bitRate: "8M"
+                    property int maxSize: 0 // 0 = native
+                    property int videoBuffer: 0 // ms
+                    property bool useWireless: false
+                    property bool autoWirelessIp: true // the address KDE Connect reports
+                    property string wirelessIp: ""
+                    property string wirelessPort: "5555"
+                    property JsonObject appMode: JsonObject {
+                        property bool enabled: true
+                        property bool flexDisplay: true // --new-display + --flex-display
+                        property int displayWidth: 1280
+                        property int displayHeight: 960
+                        property int density: 160
+                        property bool keepActive: true
+                        property bool systemDecorations: true
+                        property list<string> favoritePackages: []
+                    }
+                }
+                property JsonObject webcam: JsonObject {
+                    property string cameraFacing: "front" // front | back - scrcpy opens it; DroidCam's app picks its own
+                    property string resolution: "1280x720"
+                    property int bitrateMbps: 8 // scrcpy only; 8 is scrcpy's own default
+                    property int fps: 0 // scrcpy only; 0 = the camera's default (30)
+                    property bool mirrorHorizontally: false
+                    property int rotateDegrees: 0
+                    property string connection: "wifi" // wifi | usb - DroidCam only; scrcpy always rides adb
+                    property string wifiIp: ""
+                    property int port: 4747
+                }
+                property JsonObject microphone: JsonObject {
+                    property string connection: "wifi" // wifi | usb
+                    property string wifiIp: ""
+                    property int port: 4748
+                    property int micGain: 100 // percent
+                    property bool setAsDefault: false
                 }
             }
         }

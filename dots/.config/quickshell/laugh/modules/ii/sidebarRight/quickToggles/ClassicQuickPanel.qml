@@ -25,11 +25,6 @@ AbstractQuickPanel {
                 root.openWifiDialog();
             }
         }
-        VpnToggle {
-            altAction: () => {
-                root.openVpnDialog();
-            }
-        }
         BluetoothToggle {
             altAction: () => {
                 root.openBluetoothDialog();
@@ -40,6 +35,9 @@ AbstractQuickPanel {
         GameMode {}
         IdleInhibitor {}
         EasyEffectsToggle {}
-        CloudflareWarp {}
+        VpnButton {
+            onOpenMenu: root.openVpnDialog()
+        }
+        KeycastButton {}
     }
 }

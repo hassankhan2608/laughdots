@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 
-QUICKSHELL_CONFIG_NAME="laugh"
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
-CONFIG_DIR="$XDG_CONFIG_HOME/quickshell/$QUICKSHELL_CONFIG_NAME"
 CACHE_DIR="$XDG_CACHE_HOME/quickshell"
 STATE_DIR="$XDG_STATE_HOME/quickshell"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,7 +12,6 @@ term_alpha=100 #Set this to < 100 make all your terminals transparent
 if [ ! -d "$STATE_DIR"/user/generated ]; then
   mkdir -p "$STATE_DIR"/user/generated
 fi
-cd "$CONFIG_DIR" || exit
 
 colornames=''
 colorstrings=''
@@ -33,13 +30,32 @@ apply_kitty() {
     echo "Template file not found for Kitty theme. Skipping that."
     return
   fi
-  # Copy template
-  mkdir -p "$STATE_DIR"/user/generated/terminal
-  cp "$SCRIPT_DIR/terminal/kitty-theme.conf" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
-  # Apply colors
-  for i in "${!colorlist[@]}"; do
-    sed -i "s/${colorlist[$i]} #/${colorvalues[$i]#\#}/g" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
-  done
+  # Kitty can reload at any time. Publish only a fully resolved palette.
+  local dir="$STATE_DIR/user/generated/terminal" tmp
+  mkdir -p "$dir" || return 1
+  tmp=$(mktemp "$dir/.kitty-theme.XXXXXXXX") || return 1
+  if ! awk '
+    FILENAME == ARGV[1] {
+      sub(/:$/, "", $1)
+      sub(/;$/, "", $2)
+      if ($2 ~ /^#[[:xdigit:]]{6}$/) colors[$1] = $2
+      next
+    }
+    NF && $1 !~ /^#/ {
+      key = substr($2, 2)
+      if (!(key in colors)) exit 1
+      print $1, colors[key]
+      count++
+      next
+    }
+    { print }
+    END { if (!count) exit 1 }
+  ' "$STATE_DIR/user/generated/material_colors.scss" "$SCRIPT_DIR/terminal/kitty-theme.conf" > "$tmp" ||
+      ! mv -f "$tmp" "$dir/kitty-theme.conf"; then
+    rm -f "$tmp"
+    echo "Could not render Kitty palette; keeping previous theme." >&2
+    return 1
+  fi
 
   # Reload. SIGUSR1 makes kitty re-read its whole config, which also resets the
   # font size (zoom) of every window. Where remote control is reachable
@@ -83,13 +99,8 @@ apply_term() {
   apply_anyterm
 }
 
-apply_qt() {
-  sh "$CONFIG_DIR/scripts/kvantum/materialQT.sh"          # generate kvantum theme
-  python "$CONFIG_DIR/scripts/kvantum/changeAdwColors.py" # apply config colors
-}
-
 # Check if terminal theming is enabled in config
-CONFIG_FILE="$XDG_CONFIG_HOME/illogical-impulse/config.json"
+CONFIG_FILE="$XDG_CONFIG_HOME/custard/config.json"
 if [ -f "$CONFIG_FILE" ]; then
   enable_terminal=$(jq -r '.appearance.wallpaperTheming.enableTerminal' "$CONFIG_FILE")
   if [ "$enable_terminal" = "true" ]; then
@@ -100,4 +111,3 @@ else
   apply_term &
 fi
 
-# apply_qt & # Qt theming is already handled by kde-material-colors

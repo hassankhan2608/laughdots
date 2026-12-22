@@ -108,16 +108,16 @@ Scope {
             }
 
             Keys.onTabPressed: (event) => {
-            const count = settingsContent.pages.length;
-            settingsContent.currentPage = (settingsContent.currentPage + 1) % count;
-            settingsContent.showingProfile = false;
+            const count = settingsLoader.item.pages.length;
+            settingsLoader.item.currentPage = (settingsLoader.item.currentPage + 1) % count;
+            settingsLoader.item.showingProfile = false;
             event.accepted = true;
         }
 
         Keys.onBacktabPressed: (event) => {
-            const count = settingsContent.pages.length;
-            settingsContent.currentPage = (settingsContent.currentPage - 1 + count) % count;
-            settingsContent.showingProfile = false;
+            const count = settingsLoader.item.pages.length;
+            settingsLoader.item.currentPage = (settingsLoader.item.currentPage - 1 + count) % count;
+            settingsLoader.item.showingProfile = false;
             event.accepted = true;
         }
 
@@ -160,9 +160,12 @@ Scope {
                 }
             }
 
-            SettingsContent {
-                id: settingsContent
+            // Built on first open, then kept so reopening doesn't rebuild it.
+            Loader {
+                id: settingsLoader
                 anchors.fill: parent
+                active: GlobalStates.settingsOpen || item !== null
+                sourceComponent: SettingsContent {}
             }
         }
     }

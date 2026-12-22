@@ -45,7 +45,7 @@ MouseArea {
         command: [
             "kitty", "--hold",
             "fish", "-i", "-l", "-c",
-            "if type -q paru; paru -Syu; else if type -q yay; yay -Syu --combinedupgrade=false; else; sudo pacman -Syu; end"
+            "if type -q yay; yay -Syu --combinedupgrade=false; else if type -q paru; paru -Syu; else; sudo pacman -Syu; end"
         ]
         onExited: (exitCode, exitStatus) => {
             Updates.refresh()

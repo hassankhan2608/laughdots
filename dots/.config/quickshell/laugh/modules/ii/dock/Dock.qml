@@ -11,6 +11,7 @@ import Quickshell.Io
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Wayland
+import "dock_occupancy.js" as DockOccupancy
 
 Scope {
     id: root
@@ -67,9 +68,7 @@ Scope {
             readonly property bool vertical: position !== "bottom"
             readonly property real gap: Appearance.sizes.hyprlandGapsOut
             readonly property real shadowMargin: Appearance.sizes.elevationMargin
-            readonly property color backgroundColor: (hug && Config.options.dock.followFrameColor && Config.options.bar.showFrame)
-                ? Appearance.getColorFromName(Config.options.bar.frameColor)
-                : Appearance.getColorFromName(Config.options.dock.backgroundColor)
+            readonly property color backgroundColor: DockStyle.backgroundColor
             readonly property real borderWidth: (Config.options.dock.showBackground && Config.options.dock.showBorder && !hug) ? Config.options.dock.borderWidth : 0
 
             property var monitor: WM.monitorFor(modelData.screen)
@@ -84,8 +83,13 @@ Scope {
                     || (Config.options?.dock.hoverToReveal && (dockMouseArea.containsMouse || GlobalStates.isFrameHovered(dockRoot.screen?.name, dockRoot.position)))
                     || activeApps.requestDockShow
                     || dragSlots.requestDockShow
-                    || (!ToplevelManager.activeToplevel?.activated)
+                    || !(ToplevelManager.activeToplevel?.activated && dockRoot.dockOccupied)
             }
+            // Hidden for a focused window only when a window is in the dock's
+            // way: a tiled one, or a floating one within the dock's strip.
+            readonly property bool dockOccupied: DockOccupancy.edgeOccupied(HyprlandData.windowList,
+                HyprlandData.monitors.find(m => m.name === (dockRoot.screen?.name ?? "")) ?? null,
+                dockRoot.position, DockStyle.thickness + Appearance.sizes.hyprlandGapsOut * 2)
 
             exclusiveZone: (root.pinned && !fullscreenOnThisMonitor)
                 ? DockStyle.zone
@@ -123,6 +127,28 @@ Scope {
             mask: Region {
                 item: dockMouseArea
                 Region { item: riseArea }
+            }
+
+            // Blur only the painted body: the dock's drop shadow sits in the
+            // elevation margin around it, and the whole-surface layerrule blur
+            // frosted that margin too. Pairs with rules.lua turning the
+            // layerrule blur off for this namespace. No region when the
+            // background isn't painted: blurring a transparent rect frosts bare
+            // wallpaper. Published only while the dock is AT REST: a Region
+            // re-evaluates on its item's own geometry, and the dock hides by
+            // offsetting an ancestor (dockMouseArea), which the body never sees
+            // - so a hidden dock would leave a frosted silhouette where it
+            // rests. The frost lands when the dock has arrived and lifts the
+            // instant it starts to go.
+            WindowBlurRegion {
+                targetWindow: dockRoot
+                region: Region {
+                    item: Config.options.dock.showBackground && dockMouseArea.atRest ? dockVisualBackground : null
+                    topLeftRadius: dockVisualBackground.topLeftRadius
+                    topRightRadius: dockVisualBackground.topRightRadius
+                    bottomLeftRadius: dockVisualBackground.bottomLeftRadius
+                    bottomRightRadius: dockVisualBackground.bottomRightRadius
+                }
             }
 
             readonly property bool magnifyHover: DockStyle.magnifying && (dockMouseArea.containsMouse || riseArea.containsMouse)
@@ -170,6 +196,9 @@ Scope {
                     ? (DockStyle.thickness - Config.options.dock.hoverRegionHeight - (dockRoot.hug ? dockRoot.gap : 0))
                     : (DockStyle.thickness + 1)
                 property real offset: dockRoot.reveal ? 0 : hiddenOffset
+                // The ANIMATED offset: at rest means the slide has finished,
+                // for the blur region above.
+                readonly property bool atRest: offset === 0
 
                 Behavior on offset {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
@@ -293,7 +322,7 @@ Scope {
                             DockSeparator {
                                 visible: Config.options.dock.showPinButton
                                     && (dockRow.hasPinnedApps
-                                        || !(Config.options.dock.showMedia && activeApps.media.hasTrack))
+                                        || !activeApps.media.visible)
                             }
 
                             DragApps {
@@ -308,7 +337,7 @@ Scope {
                             DockSeparator {
                                 visible: dockRow.hasPinnedApps
                                     && (activeApps.activeUnpinned.length > 0
-                                        || (Config.options.dock.showMedia && MprisController.activePlayer !== null))
+                                        || activeApps.media.visible)
                             }
 
                             DockActiveApps {

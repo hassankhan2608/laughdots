@@ -30,6 +30,20 @@ Item {
         : Appearance.colors.colUiBackground
     readonly property real centerPillX: centerPill.x
     readonly property real centerPillWidth: centerPill.width
+
+    // The painted body shapes, exposed so the hosting window can scope its
+    // compositor blur region to them (see WindowBlurRegion in Bar.qml). The
+    // "painted" flags mirror each shape's own fill/visible condition: a blur
+    // region is a plain rect, so covering an unpainted (transparent) shape
+    // would frost the bare wallpaper behind it.
+    readonly property Item backgroundItem: barBackground
+    readonly property bool backgroundPainted: barBackground.fill.a > 0
+    readonly property Item centerPillItem: centerPill
+    readonly property bool centerPillPainted: centerPill.visible && centerPill.fill.a > 0
+    readonly property Item leftMaterialPillItem: leftMaterialPill
+    readonly property Item centerMaterialPillItem: centerMaterialPill
+    readonly property Item rightMaterialPillItem: rightMaterialPill
+    readonly property bool materialPillsPainted: root.useTabWrapper && root.materialPillBgColor.a > 0
     readonly property bool isPanel: Config.options.bar.cornerStyle === 5
     readonly property var diLeftWidgets:  filterLayout(Config.options.bar.dynamicIsland.leftWidgets ?? [])
     readonly property var diRightWidgets: filterLayout(Config.options.bar.dynamicIsland.rightWidgets ?? [])
@@ -276,7 +290,8 @@ Item {
                     spacing: root.isSplitHug ? root.splitGroupSpacing : 3
 
                     Repeater {
-                        model: root.effectiveLeftLayout
+                        // Empty when hidden so the plain-row tree is the only instance of each widget.
+                        model: root.useTabWrapper ? root.effectiveLeftLayout : []
                         delegate: leftMaterialGroupDelegate
                     }
 
@@ -293,8 +308,8 @@ Item {
                                 Layout.fillHeight: true
                                 source: root.getWidgetUrl(modelData)
                                 onLoaded: {
-                                    if (item && item.hasOwnProperty("mirrored"))
-                                        item.mirrored = root.getMirroredForIndex(root.effectiveLeftLayout, index)
+                                    if (item && item.hasOwnProperty("barMirrored"))
+                                        item.barMirrored = root.getMirroredForIndex(root.effectiveLeftLayout, index)
                                 }
                             }
                         }
@@ -325,7 +340,7 @@ Item {
                     : root.isPanel ? 4 : 2
 
                 Repeater {
-                    model: root.effectiveLeftLayout
+                    model: root.useTabWrapper ? [] : root.effectiveLeftLayout
                     delegate: leftBarGroupDelegate
                 }
 
@@ -340,8 +355,8 @@ Item {
                             Layout.fillHeight: true
                             source: root.getWidgetUrl(modelData)
                             onLoaded: {
-                                if (item && item.hasOwnProperty("mirrored"))
-                                    item.mirrored = root.getMirroredForIndex(root.effectiveLeftLayout, index)
+                                if (item && item.hasOwnProperty("barMirrored"))
+                                    item.barMirrored = root.getMirroredForIndex(root.effectiveLeftLayout, index)
                             }
                         }
                     }
@@ -355,8 +370,8 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         source: root.getWidgetUrl(modelData)
                         onLoaded: {
-                            if (item && item.hasOwnProperty("mirrored"))
-                                item.mirrored = root.getMirroredForIndex(root.effectiveLeftLayout, index)
+                            if (item && item.hasOwnProperty("barMirrored"))
+                                item.barMirrored = root.getMirroredForIndex(root.effectiveLeftLayout, index)
                         }
                     }
                 }
@@ -439,7 +454,7 @@ Item {
                     spacing: root.isSplitHug ? root.splitGroupSpacing : 3
 
                     Repeater {
-                        model: root.effectiveMiddleLayout
+                        model: root.useTabWrapper ? root.effectiveMiddleLayout : []
                         delegate: middleMaterialGroupDelegate
                     }
 
@@ -457,8 +472,8 @@ Item {
                                 Layout.fillHeight: true
                                 source: root.getWidgetUrl(modelData)
                                 onLoaded: {
-                                    if (item && item.hasOwnProperty("mirrored"))
-                                        item.mirrored = root.getMirroredForIndex(root.effectiveMiddleLayout, index)
+                                    if (item && item.hasOwnProperty("barMirrored"))
+                                        item.barMirrored = root.getMirroredForIndex(root.effectiveMiddleLayout, index)
                                 }
                             }
                         }
@@ -489,7 +504,7 @@ Item {
                     : root.isPanel ? 4 : 2
 
                 Repeater {
-                    model: root.effectiveMiddleLayout
+                    model: root.useTabWrapper ? [] : root.effectiveMiddleLayout
                     delegate: middleBarGroupDelegate
                 }
 
@@ -505,8 +520,8 @@ Item {
                             Layout.fillHeight: true
                             source: root.getWidgetUrl(modelData)
                             onLoaded: {
-                                if (item && item.hasOwnProperty("mirrored"))
-                                    item.mirrored = root.getMirroredForIndex(root.effectiveMiddleLayout, index)
+                                if (item && item.hasOwnProperty("barMirrored"))
+                                    item.barMirrored = root.getMirroredForIndex(root.effectiveMiddleLayout, index)
                             }
                         }
                     }
@@ -519,8 +534,8 @@ Item {
                         Layout.topMargin: Config.options.bar.bottom ? -5 : 3
                         source: root.getWidgetUrl(modelData)
                         onLoaded: {
-                            if (item && item.hasOwnProperty("mirrored"))
-                                item.mirrored = root.getMirroredForIndex(root.effectiveMiddleLayout, index)
+                            if (item && item.hasOwnProperty("barMirrored"))
+                                item.barMirrored = root.getMirroredForIndex(root.effectiveMiddleLayout, index)
                         }
                     }
                 }
@@ -588,7 +603,7 @@ Item {
                     spacing: root.isSplitHug ? root.splitGroupSpacing : 3
 
                     Repeater {
-                        model: root.effectiveRightLayout
+                        model: root.useTabWrapper ? root.effectiveRightLayout : []
                         delegate: rightMaterialGroupDelegate
                     }
 
@@ -605,9 +620,9 @@ Item {
                                 Layout.fillHeight: true
                                 source: root.getWidgetUrl(modelData)
                                 onLoaded: {
-                                    if (item && item.hasOwnProperty("mirrored")) {
+                                    if (item && item.hasOwnProperty("barMirrored")) {
                                         try {
-                                            item.mirrored = root.getMirroredForIndex(root.effectiveRightLayout, index);
+                                            item.barMirrored = root.getMirroredForIndex(root.effectiveRightLayout, index);
                                         } catch (e) {}
                                     }
                                 }
@@ -628,7 +643,7 @@ Item {
                     : root.isPanel ? 4 : 2
 
                 Repeater {
-                    model: root.effectiveRightLayout
+                    model: root.useTabWrapper ? [] : root.effectiveRightLayout
                     delegate: rightBarGroupDelegate
                 }
 
@@ -643,9 +658,9 @@ Item {
                             Layout.fillHeight: true
                             source: root.getWidgetUrl(modelData)
                             onLoaded: {
-                                if (item && item.hasOwnProperty("mirrored")) {
+                                if (item && item.hasOwnProperty("barMirrored")) {
                                     try {
-                                        item.mirrored = root.getMirroredForIndex(root.effectiveRightLayout, index);
+                                        item.barMirrored = root.getMirroredForIndex(root.effectiveRightLayout, index);
                                     } catch (e) {}
                                 }
                             }
@@ -660,9 +675,9 @@ Item {
                         Layout.topMargin: Config.options.bar.bottom ? -5 : 3
                         source: root.getWidgetUrl(modelData)
                         onLoaded: {
-                            if (item && item.hasOwnProperty("mirrored")) {
+                            if (item && item.hasOwnProperty("barMirrored")) {
                                 try {
-                                    item.mirrored = root.getMirroredForIndex(root.effectiveRightLayout, index);
+                                    item.barMirrored = root.getMirroredForIndex(root.effectiveRightLayout, index);
                                 } catch (e) {}
                             }
                         }
