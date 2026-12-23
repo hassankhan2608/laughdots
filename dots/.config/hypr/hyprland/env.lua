@@ -4,6 +4,11 @@ local home_dir = os.getenv("HOME")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 
 -- Applications
+local bun_bin = home_dir .. "/.bun/bin"
+local path = os.getenv("PATH")
+if not (":" .. path .. ":"):find(":" .. bun_bin .. ":", 1, true) then
+    hl.env("PATH", bun_bin .. ":" .. path)
+end
 local xdg_data_dirs_old = os.getenv("XDG_DATA_DIRS") or ""
 hl.env("XDG_DATA_DIRS", home_dir .. "/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share:" .. xdg_data_dirs_old)
 
