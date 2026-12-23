@@ -7,4 +7,4 @@ ii      cbd6bd02f80547431d0e68b095f1d3ae4aeab201
 # User-kept on conflict (upstream deferred): Config.qml omni toggles, LauncherSearch.qml,
 # SearchBar.qml, DockStyle/DockAppButton/DragApps qml, Updates* (paru-first), switchwall.sh
 # (paru-first), super_menu_helper.py. Phone stack grafted from ugly-custard/dots (services,
-# sidebar sub-pages, widgets) merged with PhoneMirror (Tailscale mirror retained).
+# sidebar sub-pages, widgets); the older PhoneMirror Tailscale page was dropped for it.
