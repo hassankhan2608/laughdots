@@ -81,8 +81,8 @@ Singleton {
             property string panelFamily: "ii" // "ii", "waffle"
 
             property JsonObject policies: JsonObject {
-                property int ai: 1 // 0: No | 1: Yes | 2: Local
-                property int weeb: 1 // 0: No | 1: Open | 2: Closet
+                property int ai: 0 // 0: No | 1: Yes | 2: Local
+                property int weeb: 0 // 0: No | 1: Open | 2: Closet
             }
 
             property JsonObject ai: JsonObject {
@@ -137,7 +137,7 @@ Singleton {
                     property bool reduceMotion: false
                 }
                 property JsonObject transparency: JsonObject {
-                    property bool enable: false
+                    property bool enable: true
                     property bool automatic: true
                     property real backgroundTransparency: 0.11
                     property real contentTransparency: 0.57
@@ -234,7 +234,7 @@ Singleton {
                     property int repeatRate: 35
                     property int followMouse: 1
                     property JsonObject touchpad: JsonObject {
-                        property bool naturalScroll: false
+                        property bool naturalScroll: true
                         property bool disableWhileTyping: true
                         property bool clickfingerBehavior: false
                         property real scrollFactor: 0.7
@@ -267,12 +267,12 @@ Singleton {
 
             property JsonObject cheatsheet: JsonObject {
                 // A nerdfont glyph replaces the Super keycap's label when set
-                property string superKey: ""
+                property string superKey: ""
                 property bool useMacSymbol: false
                 // One keycap per key. Off, a chord is drawn as a single wide
                 // keycap reading "SUPER SHIFT ALT R", which looks like one key
                 // with a long name rather than four keys held together.
-                property bool splitButtons: true
+                property bool splitButtons: false
                 property bool useMouseSymbol: false
                 property bool useFnSymbol: false
                 // Appearance.font.pixelSize.smaller, as a literal: Config is
@@ -373,8 +373,8 @@ Singleton {
                         property bool enable: true
                         property bool showOnlyWhenLocked: false
                         property string placementStrategy: "leastBusy" // "free", "leastBusy", "mostBusy"
-                        property real x: 100
-                        property real y: 100
+                        property real x: 315
+                        property real y: 445
                         property real z: 0
                         property string style: "cookie"        // Options: "cookie", "digital", "daily", "pixel"
                         property string color: ""
@@ -586,7 +586,7 @@ Singleton {
                 property string centeredWallpaperColor: "primaryContainer"
                 property bool centeredWallpaperOnlyWhenLocked: false
                 property string centeredWallpaperImage: ""
-                property string wallpaperAnimation: "magic"
+                property string wallpaperAnimation: "pixelate"
                 property bool enableWallpaperPreview: false
                 property string thumbnailPath: ""
                 property bool hideWhenFullscreen: true
@@ -616,12 +616,12 @@ Singleton {
                 property bool followFrameColor: false
                 property bool centerOnlyReserveFrame: false
                 property bool bottom: false // Instead of top
-                property int cornerStyle: 0 // 0: Hug | 1: Float | 2: Plain rectangle | 3: M3 | 4: M3 Hug | 5: Panel | 6: Split Hug
+                property int cornerStyle: 4 // 0: Hug | 1: Float | 2: Plain rectangle | 3: M3 | 4: M3 Hug | 5: Panel | 6: Split Hug
                 property string groupColor: "layer1"
                 property bool floatStyleShadow: true // Show shadow behind bar when cornerStyle == 1 (Float)
                 property string borderless: "pills"
                 property list<var> widgetStyles: []
-                property string topLeftIcon: "spark" // Options: "distro" or any icon name in ~/.config/quickshell/ii/assets/icons
+                property string topLeftIcon: "spark" // Options: "distro" or any icon name in ~/.config/quickshell/laugh/assets/icons
                 property bool showBackground: true
                 property bool verbose: true
                 property bool vertical: false
@@ -663,8 +663,8 @@ Singleton {
 
                 property JsonObject layouts: JsonObject {
                     property list<string> leftLayout: ["launcherButton", "workspaces", "activeWindow"]
-                    property list<string> middleLayout: ["clockWidget"]
-                    property list<string> rightLayout: ["sysTray", "utilButtons", "systemIcons", "powerButton"]
+                    property list<string> middleLayout: ["clockWidget", "batteryIndicator", "networkSpeed"]
+                    property list<string> rightLayout: ["aiUsage", "sysTray", "utilButtons", "systemIcons"]
                 }
                 
                 property list<string> screenList: [] // List of names, like "eDP-1", find out with 'hyprctl monitors' command
@@ -688,7 +688,7 @@ Singleton {
                 property JsonObject workspaces: JsonObject {
                     property bool monochromeIcons: true
                     property int shown: 10
-                    property bool showAppIcons: false
+                    property bool showAppIcons: true
                     property string indicatorStyle: "dot" // "dot" or "icon"
                     property string style: "default" // "default", "gnome", "dots", "ticks"
                     property bool alwaysShowNumbers: true
@@ -711,7 +711,8 @@ Singleton {
                 property JsonObject tooltips: JsonObject {
                     property bool enable: true
                     property bool clickToShow: false
-                    property string style: "default"
+                    property string style: "morph"
+                    
                 }
                 property JsonObject media: JsonObject {
                     property string preferredPlayer: ""
@@ -740,7 +741,7 @@ Singleton {
 
             property JsonObject conflictKiller: JsonObject {
                 property bool autoKillNotificationDaemons: false
-                property bool autoKillTrays: false
+                property bool autoKillTrays: true
             }
 
             property JsonObject crosshair: JsonObject {
@@ -827,7 +828,7 @@ Singleton {
 
             property JsonObject light: JsonObject {
                 property JsonObject night: JsonObject {
-                    property bool automatic: true
+                    property bool automatic: false
                     property string from: "19:00" // Format: "HH:mm", 24-hour time
                     property string to: "06:30"   // Format: "HH:mm", 24-hour time
                     property int colorTemperature: 5000
@@ -1000,9 +1001,9 @@ Singleton {
                     property bool useCircleSelection: false
                 }
                 property JsonObject omni: JsonObject {
-                    property bool enableFileSearch: true
-                    property bool enableBrowserHistory: true
-                    property bool enableDirectUrl: true
+                    property bool enableFileSearch: false // Opt-in: "/" path & file search
+                    property bool enableBrowserHistory: false // Opt-in: read-only browser & launcher history suggestions
+                    property bool enableDirectUrl: false // Opt-in: launch typed domains/URLs directly
                     property bool enableAiShortcuts: false // Opt-in: gpt / chatgpt / claude / ai prefixes
                     property bool enableSpotify: false // Opt-in: p <song> / q <song> prefixes + queue daemon
                 }
@@ -1083,8 +1084,8 @@ Singleton {
                     property bool bottom: false
                     property bool valueScroll: true
                     property bool clickless: false
-                    property int cornerRegionWidth: 250
-                    property int cornerRegionHeight: 5
+                    property int cornerRegionWidth: 276
+                    property int cornerRegionHeight: 8
                     property string bottomLeftAction: "sidebarLeftOpen"
                     property string bottomRightAction: "sidebarRightOpen"
                     property bool visualize: false
@@ -1102,13 +1103,14 @@ Singleton {
                             { "size": 1, "type": "idleInhibitor" },
                             { "size": 1, "type": "mic" },
                             { "size": 2, "type": "audio" },
-                            { "size": 2, "type": "nightLight" }
+                            { "size": 2, "type": "nightLight" },
+                            { "size": 2, "type": "vpn" }
                         ]
                     }
                 }
 
                 property JsonObject quickSliders: JsonObject {
-                    property bool enable: true
+                    property bool enable: false
                     property bool showMic: false
                     property bool showVolume: true
                     property bool showBrightness: true
@@ -1174,7 +1176,7 @@ Singleton {
             }
 
             property JsonObject sounds: JsonObject {
-                property bool battery: false
+                property bool battery: true
                 property bool pomodoro: false
                 property string theme: "freedesktop"
             }
