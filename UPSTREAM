@@ -1,7 +1,7 @@
 # name  sha
 pc      fdbcc083bc524ee8ec14251916740892ec7676c5
 ii      cbd6bd02f80547431d0e68b095f1d3ae4aeab201
-custard 453264ddaae46d34a0f32762dea9309a8a6f3a9c
+custard 084c1b30252e66c03d34c02976953ba593358c6d
 # custard -> dots/.config/quickshell/laugh/ (https://github.com/ugly-custard/dots, its quickshell/custard/).
 #   Renamed to laugh in: DotsUpdater.qml, Config.qml, hypr snip_to_search.sh. Local edits:
 #   Config.qml (our own default settings; keep them when porting, take only new options),
